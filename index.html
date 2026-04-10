@@ -1,0 +1,2997 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d1117">
+<title>ECPR 通報系統｜嘉基急診</title>
+<style>
+/* ── RESET & BASE ── */
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overscroll-behavior:none}
+body{
+  font-family:'Noto Sans TC',system-ui,sans-serif;
+  background:#0d1117;color:#e6edf3;
+  font-size:15px;line-height:1.5;
+}
+
+/* ── CSS VARS ── */
+:root{
+  --bg0:#0d1117;
+  --bg1:#161b22;
+  --bg2:#1c2128;
+  --bg3:#262c36;
+  --border:rgba(255,255,255,.1);
+  --border2:rgba(255,255,255,.18);
+  --muted:#7d8590;
+  --text:#e6edf3;
+  --blue:#2f81f7;
+  --blue-bg:rgba(47,129,247,.12);
+  --teal:#3fb950;
+  --teal-bg:rgba(63,185,80,.12);
+  --amber:#d29922;
+  --amber-bg:rgba(210,153,34,.12);
+  --red:#f85149;
+  --red-bg:rgba(248,81,73,.12);
+  --purple:#a371f7;
+}
+
+/* ── LAYOUT ── */
+#app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+.topbar{
+  background:var(--bg1);
+  border-bottom:1px solid var(--border);
+  padding:12px 16px;
+  display:flex;align-items:center;gap:10px;
+  flex-shrink:0;
+}
+.topbar-pulse{
+  width:8px;height:8px;border-radius:50%;
+  background:var(--red);flex-shrink:0;
+  box-shadow:0 0 0 0 rgba(248,81,73,.5);
+  animation:topbar-pulse 2s infinite;
+}
+@keyframes topbar-pulse{
+  0%{box-shadow:0 0 0 0 rgba(248,81,73,.5)}
+  70%{box-shadow:0 0 0 7px rgba(248,81,73,0)}
+  100%{box-shadow:0 0 0 0 rgba(248,81,73,0)}
+}
+.topbar-title{font-size:14px;font-weight:700;flex:1}
+.topbar-sub{font-size:10px;color:var(--muted)}
+.role-chip{
+  font-size:11px;padding:4px 10px;border-radius:20px;
+  border:1px solid var(--border2);color:var(--muted);
+  cursor:pointer;white-space:nowrap;transition:.15s;
+  background:transparent;font-family:inherit;
+}
+.role-chip:hover{border-color:var(--blue);color:var(--blue)}
+.role-chip.set{border-color:var(--blue);color:var(--blue);background:var(--blue-bg)}
+
+.main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 80px}
+.page{display:none;animation:fadein .2s ease}
+.page.active{display:block}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.page-inner{padding:16px;max-width:480px;margin:0 auto}
+
+/* ── BOTTOM NAV ── */
+.bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;
+  background:var(--bg1);
+  border-top:1px solid var(--border);
+  display:none;
+  align-items:flex-end;
+  padding:6px 16px calc(6px + env(safe-area-inset-bottom));
+  gap:4px;z-index:100;
+}
+.bottom-nav.visible{display:flex}
+.nav-btn{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  gap:3px;padding:6px 4px;
+  background:none;border:none;cursor:pointer;
+  color:var(--muted);font-size:10px;font-weight:500;
+  font-family:inherit;border-radius:10px;transition:.15s;
+  position:relative;
+}
+.nav-btn:hover{background:rgba(255,255,255,.05)}
+.nav-btn .ni{font-size:20px;line-height:1;transition:.15s}
+.nav-btn.active{color:var(--blue)}
+.nav-btn.active .ni{transform:scale(1.12)}
+
+/* 追蹤按鈕：中間凸起 */
+.nav-btn.nav-track{
+  background:var(--blue);color:#fff;
+  border-radius:14px;padding:8px 16px;
+  transform:translateY(-8px);
+  box-shadow:0 4px 20px rgba(47,129,247,.45);
+  flex:1.5;
+}
+.nav-btn.nav-track:hover{background:#388bfd;transform:translateY(-10px)}
+.nav-btn.nav-track.active{color:#fff}
+.nav-divider{width:1px;background:var(--border);height:32px;margin-bottom:4px;flex-shrink:0}
+.nav-badge{
+  position:absolute;top:2px;right:12px;
+  background:var(--red);color:#fff;font-size:8px;font-weight:700;
+  border-radius:8px;padding:1px 4px;border:2px solid var(--bg1);
+  display:none;
+}
+.nav-badge.on{display:block}
+
+/* ── TYPOGRAPHY ── */
+.page-title{font-size:18px;font-weight:700;margin-bottom:2px}
+.page-sub{font-size:11px;color:var(--muted);font-family:'Courier New',monospace;margin-bottom:16px}
+.section-label{
+  font-size:10px;font-weight:700;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--muted);
+  margin:16px 0 8px;display:flex;align-items:center;gap:6px;
+}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ── ROLE GRID ── */
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.role-card{
+  background:var(--bg1);border:1px solid var(--border);
+  border-radius:12px;padding:18px 14px;
+  cursor:pointer;transition:.18s;text-align:center;
+  position:relative;overflow:hidden;
+}
+.role-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+}
+.role-card.emt::before{background:var(--blue)}
+.role-card.np::before{background:var(--teal)}
+.role-card.cvs::before{background:var(--amber)}
+.role-card.or::before{background:var(--red)}
+.role-card.perf::before{background:var(--purple)}
+.role-card:hover{border-color:var(--border2);transform:translateY(-2px)}
+.role-card:active{transform:scale(.97)}
+.role-icon{font-size:28px;margin-bottom:8px}
+.role-name{font-size:13px;font-weight:700}
+.role-desc{font-size:11px;color:var(--muted);margin-top:3px}
+
+/* ── CARD ── */
+.card{
+  background:var(--bg1);border:1px solid var(--border);
+  border-radius:12px;padding:14px 16px;margin-bottom:10px;
+}
+.card-title{
+  font-size:11px;font-weight:700;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.08em;
+  margin-bottom:10px;display:flex;align-items:center;gap:6px;
+}
+.card-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+
+/* ── FORM ── */
+.field{margin-bottom:12px}
+.field:last-child{margin-bottom:0}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+.field input,.field select{
+  width:100%;background:var(--bg2);border:1px solid var(--border);
+  border-radius:8px;padding:9px 12px;color:var(--text);
+  font-family:inherit;font-size:14px;outline:none;transition:.15s;
+  -webkit-appearance:none;
+}
+.field input:focus,.field select:focus{
+  border-color:var(--blue);box-shadow:0 0 0 3px rgba(47,129,247,.15);
+}
+.field select option{background:var(--bg2)}
+
+/* ── CHECKLIST ── */
+.checklist{display:flex;flex-direction:column;gap:7px}
+.check-row{
+  display:flex;align-items:center;gap:12px;
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:10px;padding:11px 13px;
+  cursor:pointer;transition:.15s;user-select:none;
+}
+.check-row:hover{border-color:var(--border2)}
+.check-row.on{border-color:var(--teal);background:rgba(63,185,80,.08)}
+.check-row.excluded{border-color:var(--red)!important;background:rgba(248,81,73,.07)!important}
+.check-box{
+  width:20px;height:20px;border-radius:5px;
+  border:1.5px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;transition:.15s;font-size:12px;color:transparent;
+}
+.check-row.on .check-box{background:var(--teal);border-color:var(--teal);color:#fff}
+.check-row.excluded .check-box{background:var(--red);border-color:var(--red);color:#fff}
+.check-text{flex:1;font-size:13px;font-weight:500}
+.check-sub{font-size:11px;color:var(--muted);margin-top:1px;font-weight:400}
+
+/* ── BUTTONS ── */
+.btn{
+  width:100%;padding:13px;border-radius:10px;border:none;
+  font-family:inherit;font-size:14px;font-weight:700;
+  cursor:pointer;transition:.15s;
+}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-primary:not(:disabled):hover{background:#388bfd}
+.btn-danger{background:var(--red);color:#fff}
+.btn-danger:not(:disabled):hover{background:#da3633}
+.btn-success{background:var(--teal);color:#fff}
+.btn-success:not(:disabled):hover{background:#3fb950cc}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
+.btn-ghost:hover{border-color:var(--border2);color:var(--text)}
+.btn+.btn{margin-top:8px}
+.btn-sm{padding:8px 14px;font-size:12px;width:auto;border-radius:8px}
+
+/* ── ALERT ── */
+.alert{
+  border-radius:10px;padding:12px 14px;margin-bottom:10px;
+  display:flex;align-items:flex-start;gap:10px;
+}
+.alert-icon{font-size:18px;flex-shrink:0;line-height:1.3}
+.alert-title{font-size:13px;font-weight:700}
+.alert-sub{font-size:12px;opacity:.8;margin-top:2px}
+.alert-red{background:var(--red-bg);border:1px solid rgba(248,81,73,.3)}
+.alert-green{background:var(--teal-bg);border:1px solid rgba(63,185,80,.3)}
+.alert-amber{background:var(--amber-bg);border:1px solid rgba(210,153,34,.3)}
+.alert-blue{background:var(--blue-bg);border:1px solid rgba(47,129,247,.3)}
+
+/* ── TIMER ── */
+.timer{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:10px;padding:12px 14px;text-align:center;margin-bottom:10px;
+}
+.timer-label{font-size:10px;color:var(--muted);font-family:'Courier New',monospace;margin-bottom:4px}
+.timer-num{
+  font-size:34px;font-family:'Courier New',monospace;
+  font-weight:700;letter-spacing:.06em;
+}
+.timer-num.warn{color:var(--amber)}
+.timer-num.danger{color:var(--red);animation:blink .7s step-end infinite}
+@keyframes blink{50%{opacity:.4}}
+
+/* ── RESPONSE LIST ── */
+.resp-list{display:flex;flex-direction:column;gap:7px}
+.resp-row{
+  display:flex;align-items:center;gap:12px;
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:10px;padding:11px 13px;
+}
+.resp-avatar{
+  width:34px;height:34px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;flex-shrink:0;
+}
+.resp-name{font-size:13px;font-weight:600}
+.resp-status{font-size:11px;color:var(--muted);margin-top:1px}
+.resp-badge{
+  margin-left:auto;font-size:10px;font-weight:700;
+  padding:3px 8px;border-radius:20px;white-space:nowrap;
+}
+.badge-wait{background:var(--bg3);color:var(--muted);border:1px solid var(--border)}
+.badge-ok{background:var(--teal-bg);color:#3fb950;border:1px solid rgba(63,185,80,.3)}
+.badge-warn{background:var(--red-bg);color:var(--red);border:1px solid rgba(248,81,73,.3)}
+.badge-amber{background:var(--amber-bg);color:var(--amber);border:1px solid rgba(210,153,34,.3)}
+
+/* ── TOAST ── */
+#toast{
+  position:fixed;bottom:96px;left:50%;
+  transform:translateX(-50%) translateY(20px);
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:10px;padding:10px 18px;font-size:13px;
+  z-index:999;transition:.25s;opacity:0;pointer-events:none;
+  white-space:nowrap;max-width:90vw;text-align:center;
+}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+
+/* ── SUMMARY PILLS ── */
+.pill-row{display:flex;flex-direction:column;gap:6px}
+.pill{
+  display:flex;justify-content:space-between;align-items:center;
+  background:var(--bg2);border-radius:8px;padding:9px 12px;
+}
+.pill-label{font-size:12px;color:var(--muted)}
+.pill-val{font-size:13px;font-weight:700;font-family:'Courier New',monospace}
+
+/* ── 返回按鈕 ── */
+.back-btn{
+  display:flex;align-items:center;gap:6px;
+  color:var(--muted);font-size:13px;cursor:pointer;
+  margin-bottom:14px;width:fit-content;
+  background:none;border:none;font-family:inherit;padding:0;
+}
+.back-btn:hover{color:var(--text)}
+.back-btn::before{content:'←';font-size:14px}
+
+/* ── 首頁 Hero ── */
+.hero{
+  text-align:center;padding:32px 16px 24px;
+  background:linear-gradient(180deg,rgba(47,129,247,.08) 0%,transparent 100%);
+  border-radius:0 0 24px 24px;margin:-16px -16px 20px;
+}
+.hero-cross{
+  width:56px;height:56px;margin:0 auto 14px;position:relative;
+}
+.hero-cross::before,.hero-cross::after{
+  content:'';position:absolute;background:var(--red);border-radius:3px;
+}
+.hero-cross::before{width:12px;height:56px;left:22px;top:0}
+.hero-cross::after{width:56px;height:12px;left:0;top:22px}
+.hero-title{font-size:22px;font-weight:700;letter-spacing:.02em;margin-bottom:4px}
+.hero-sub{font-size:12px;color:var(--muted);margin-bottom:6px}
+.hero-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  background:var(--red-bg);border:1px solid rgba(248,81,73,.3);
+  border-radius:20px;padding:3px 10px;font-size:11px;color:var(--red);
+}
+
+/* ── 登入頁 ── */
+.pin-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:10px;
+  max-width:260px;margin:0 auto 16px;
+}
+.pin-key{
+  aspect-ratio:1;background:var(--bg2);border:1px solid var(--border);
+  border-radius:12px;font-size:22px;font-weight:700;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:.15s;font-family:inherit;color:var(--text);
+}
+.pin-key:hover{background:var(--bg3);border-color:var(--border2)}
+.pin-key:active{transform:scale(.93)}
+.pin-key.del{font-size:16px;color:var(--muted)}
+.pin-dots{
+  display:flex;gap:10px;justify-content:center;margin-bottom:24px;height:14px;
+}
+.pin-dot{
+  width:12px;height:12px;border-radius:50%;
+  border:2px solid var(--border2);transition:.2s;
+}
+.pin-dot.filled{background:var(--blue);border-color:var(--blue)}
+.pin-dot.error{background:var(--red);border-color:var(--red);animation:shake .3s ease}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.login-role-select{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px}
+.login-role-btn{
+  background:var(--bg2);border:1px solid var(--border);border-radius:10px;
+  padding:12px 8px;cursor:pointer;text-align:center;transition:.15s;
+  font-family:inherit;color:var(--text);
+}
+.login-role-btn:hover{border-color:var(--border2)}
+.login-role-btn.selected{border-color:var(--blue);background:var(--blue-bg)}
+.login-role-btn .lr-icon{font-size:22px;margin-bottom:4px}
+.login-role-btn .lr-name{font-size:12px;font-weight:600}
+
+/* ── 人員管理 ── */
+.user-card{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:10px;padding:12px 14px;margin-bottom:8px;
+  display:flex;align-items:center;gap:12px;
+}
+.user-avatar{
+  width:38px;height:38px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:17px;flex-shrink:0;font-weight:700;
+}
+.user-info{flex:1;min-width:0}
+.user-name{font-size:14px;font-weight:600}
+.user-meta{font-size:11px;color:var(--muted);margin-top:2px;font-family:'Courier New',monospace}
+.user-actions{display:flex;gap:6px}
+.icon-btn{
+  width:32px;height:32px;border-radius:8px;border:1px solid var(--border);
+  background:none;cursor:pointer;display:flex;align-items:center;
+  justify-content:center;font-size:14px;color:var(--muted);transition:.15s;
+}
+.icon-btn:hover{border-color:var(--border2);color:var(--text)}
+.role-tag{
+  display:inline-block;font-size:10px;font-weight:700;
+  padding:2px 8px;border-radius:10px;margin-top:4px;
+}
+/* 輸入modal */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.7);
+  z-index:500;display:flex;align-items:center;justify-content:center;
+  padding:20px;
+}
+.modal-box{
+  background:var(--bg2);border:1px solid var(--border2);
+  border-radius:16px;padding:20px;width:100%;max-width:360px;
+}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:16px}
+
+/* ── EMT 大按鈕 ── */
+.age-btn, .rhythm-btn, .eta-btn-emt {
+  background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+  cursor:pointer;font-family:inherit;color:var(--text);
+  transition:.15s;text-align:center;
+}
+.age-btn{padding:14px 6px}
+.rhythm-btn{padding:20px 10px;width:100%}
+.eta-btn-emt{padding:14px 4px}
+.age-btn:hover,.rhythm-btn:hover,.eta-btn-emt:hover{
+  border-color:var(--border2);background:var(--bg3)
+}
+.age-btn.selected,.eta-btn-emt.selected{
+  background:var(--blue-bg);border-color:var(--blue);color:var(--blue)
+}
+.age-btn.age-over.selected{
+  background:var(--red-bg);border-color:var(--red);color:var(--red)
+}
+.rhythm-btn.selected-yes{
+  background:var(--teal-bg);border-color:var(--teal);color:var(--teal)
+}
+.rhythm-btn.selected-no{
+  background:var(--red-bg);border-color:var(--red);color:var(--red)
+}
+
+/* ── EMT 大按鈕 ── */
+.age-btn,.rhythm-btn,.eta-btn-emt{
+  background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+  cursor:pointer;font-family:inherit;color:var(--text);transition:.15s;text-align:center;
+}
+.age-btn{padding:14px 4px;width:100%}
+.rhythm-btn{padding:20px 10px;width:100%}
+.eta-btn-emt{padding:14px 4px;width:100%}
+.age-btn:hover,.rhythm-btn:hover,.eta-btn-emt:hover{border-color:var(--border2);background:var(--bg3)}
+.age-btn.selected,.eta-btn-emt.selected{background:var(--blue-bg);border-color:var(--blue);color:var(--blue)}
+.age-btn.age-over.selected{background:var(--red-bg);border-color:var(--red);color:var(--red)}
+.age-btn.age-warn-btn.selected{background:var(--amber-bg);border-color:var(--amber);color:var(--amber)}
+.rhythm-btn.selected-yes{background:var(--teal-bg);border-color:var(--teal);color:var(--teal)}
+.rhythm-btn.selected-no{background:var(--red-bg);border-color:var(--red);color:var(--red)}
+
+/* ── EMT 大確認按鈕 ── */
+.big-check-btn{
+  background:var(--bg2);border:2px solid var(--border);
+  border-radius:14px;padding:18px 12px;text-align:center;
+  cursor:pointer;transition:.18s;position:relative;
+  font-family:inherit;color:var(--text);
+}
+.big-check-btn:active{transform:scale(.96)}
+.big-check-btn.on{
+  background:rgba(63,185,80,.1);border-color:var(--teal);
+}
+.big-check-icon{font-size:30px;margin-bottom:8px;line-height:1}
+.big-check-label{font-size:17px;font-weight:700;margin-bottom:4px}
+.big-check-sub{font-size:11px;color:var(--muted);line-height:1.4}
+.big-check-tick{
+  position:absolute;top:10px;right:10px;
+  width:22px;height:22px;border-radius:50%;
+  background:var(--border);
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;color:transparent;transition:.15s;
+}
+.big-check-btn.on .big-check-tick{
+  background:var(--teal);color:#fff;
+}
+
+/* ── NP評估步驟條 ── */
+.np-step-dot{
+  flex:0;white-space:nowrap;
+  font-size:10px;font-weight:700;color:var(--muted);
+  padding:4px 8px;border-radius:20px;
+  border:1px solid var(--border);background:var(--bg2);
+  transition:.2s;
+}
+.np-step-dot.active{color:var(--teal);border-color:var(--teal);background:var(--teal-bg)}
+.np-step-line{flex:1;height:1px;background:var(--border);align-self:center}
+
+@keyframes pulse-border {
+  0%,100%{box-shadow:0 0 0 0 rgba(248,81,73,.4)}
+  50%{box-shadow:0 0 0 8px rgba(248,81,73,0)}
+}
+.role-card.nurse .role-icon{background:rgba(47,129,247,.15)}
+
+/* ── 里程碑步驟條 ── */
+.ms-dot-wrap{display:flex;flex-direction:column;align-items:center;gap:3px;flex-shrink:0}
+.ms-dot{width:20px;height:20px;border-radius:50%;background:var(--bg3);
+  border:2px solid var(--border2);display:flex;align-items:center;
+  justify-content:center;font-size:9px;color:var(--muted);transition:.3s}
+.ms-dot.done{background:var(--red);border-color:var(--red);color:#fff;font-size:10px}
+.ms-dot.checked{background:var(--teal);border-color:var(--teal);color:#fff;font-size:10px}
+.ms-dot-label{font-size:9px;color:var(--muted);white-space:nowrap}
+.ms-line{flex:1;height:2px;background:var(--border);margin:0 2px;margin-bottom:14px;transition:.3s}
+.ms-line.done{background:var(--teal)}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-pulse"></div>
+    <div style="flex:1">
+      <div class="topbar-title">ECPR 院前通報系統</div>
+      <div class="topbar-sub">嘉義基督教醫院 急診部</div>
+    </div>
+    <button class="role-chip" id="role-chip" onclick="showPage('role')">選擇角色</button>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+
+    <!-- ══ PAGE: 啟動首頁 ══ -->
+    <div class="page active" id="page-splash">
+      <div class="page-inner" style="display:flex;flex-direction:column;min-height:calc(100vh - 120px);justify-content:center">
+        <div class="hero">
+          <div class="hero-cross"></div>
+          <div class="hero-title">ECPR 院前通報系統</div>
+          <div class="hero-sub">嘉義基督教醫院 急診部</div>
+          <div class="hero-badge">
+            <span style="width:7px;height:7px;border-radius:50%;background:var(--red);animation:topbar-pulse 2s infinite;display:inline-block"></span>
+            緊急救護即時協作平台
+          </div>
+        </div>
+
+        <div style="margin-bottom:24px">
+          <button class="btn btn-primary" style="font-size:16px;padding:15px" onclick="showPage('login')">
+            登入系統
+          </button>
+          <div style="text-align:center;margin-top:10px;font-size:12px;color:var(--muted)">
+            選擇角色並輸入識別碼
+          </div>
+        </div>
+
+        <div style="text-align:center;font-size:11px;color:var(--muted);line-height:1.8">
+          ECPR 存活率目標 &gt; 33%<br>
+          低流量時間目標 &lt; 60 分鐘<br>
+          <span style="color:var(--blue)">我們要救腦，CPC 1–2</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: 登入 ══ -->
+    <div class="page" id="page-login">
+      <div class="page-inner">
+        <button class="back-btn" onclick="showPage('splash')">返回</button>
+        <div class="page-title">登入系統</div>
+        <div class="page-sub">// select role & enter PIN</div>
+
+        <!-- 已有帳號：顯示人員列表 -->
+        <div id="user-list-login" style="display:none;margin-bottom:16px">
+          <div class="section-label" style="margin-top:0">選擇人員</div>
+          <div id="user-cards-login"></div>
+          <button onclick="showPage('register')"
+            style="width:100%;background:none;border:1px dashed var(--border2);
+            border-radius:10px;padding:10px;color:var(--muted);font-size:13px;
+            cursor:pointer;font-family:inherit;margin-top:4px">
+            ＋ 新增人員
+          </button>
+        </div>
+
+        <!-- PIN 輸入（統一入口） -->
+        <div id="pin-section">
+          <div style="text-align:center;margin-bottom:16px">
+            <div style="font-size:14px;font-weight:600;margin-bottom:4px" id="pin-user-name">輸入 PIN 碼登入</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:14px" id="pin-role-hint">↑ 先點選上方人員卡片，再輸入 PIN</div>
+            <div class="pin-dots" id="pin-dots">
+              <div class="pin-dot"></div><div class="pin-dot"></div>
+              <div class="pin-dot"></div><div class="pin-dot"></div>
+              <div class="pin-dot"></div>
+            </div>
+          </div>
+          <div class="pin-grid">
+            <button class="pin-key" onclick="pinPress('1')">1</button>
+            <button class="pin-key" onclick="pinPress('2')">2</button>
+            <button class="pin-key" onclick="pinPress('3')">3</button>
+            <button class="pin-key" onclick="pinPress('4')">4</button>
+            <button class="pin-key" onclick="pinPress('5')">5</button>
+            <button class="pin-key" onclick="pinPress('6')">6</button>
+            <button class="pin-key" onclick="pinPress('7')">7</button>
+            <button class="pin-key" onclick="pinPress('8')">8</button>
+            <button class="pin-key" onclick="pinPress('9')">9</button>
+            <button class="pin-key del" onclick="pinBack()" style="grid-column:1">←</button>
+            <button class="pin-key" onclick="pinPress('0')" style="grid-column:2">0</button>
+            <button class="pin-key del" onclick="pinDel()">⌫</button>
+          </div>
+          <div style="text-align:center;margin-top:12px">
+            <button onclick="showPage('register')"
+              style="background:none;border:none;color:var(--muted);font-size:12px;
+              cursor:pointer;font-family:inherit;text-decoration:underline">
+              ＋ 建立個人帳號
+            </button>
+          </div>
+
+          <!-- 快速測試登入（CodePen / 測試用） -->
+          <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+            <div style="font-size:10px;color:var(--muted);text-align:center;
+              margin-bottom:10px;text-transform:uppercase;letter-spacing:.08em">
+              快速測試登入
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+              <button onclick="quickLogin('emt')"
+                style="background:rgba(248,81,73,.1);border:1px solid rgba(248,81,73,.3);
+                border-radius:8px;padding:8px 4px;cursor:pointer;font-family:inherit;
+                color:var(--red);font-size:11px;font-weight:600">🚑 EMT</button>
+              <button onclick="quickLogin('np')"
+                style="background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.3);
+                border-radius:8px;padding:8px 4px;cursor:pointer;font-family:inherit;
+                color:var(--teal);font-size:11px;font-weight:600">👨‍⚕️ NP</button>
+              <button onclick="quickLogin('cvs')"
+                style="background:rgba(210,153,34,.1);border:1px solid rgba(210,153,34,.3);
+                border-radius:8px;padding:8px 4px;cursor:pointer;font-family:inherit;
+                color:var(--amber);font-size:11px;font-weight:600">🫀 CVS</button>
+              <button onclick="quickLogin('nurse')"
+                style="background:rgba(47,129,247,.1);border:1px solid rgba(47,129,247,.3);
+                border-radius:8px;padding:8px 4px;cursor:pointer;font-family:inherit;
+                color:var(--blue);font-size:11px;font-weight:600">🩺 護理師</button>
+              <button onclick="quickLogin('or')"
+                style="background:rgba(163,113,247,.1);border:1px solid rgba(163,113,247,.3);
+                border-radius:8px;padding:8px 4px;cursor:pointer;font-family:inherit;
+                color:var(--purple);font-size:11px;font-weight:600">🏥 OR</button>
+              <button onclick="quickLogin('perf')"
+                style="background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.3);
+                border-radius:8px;padding:8px 4px;cursor:pointer;font-family:inherit;
+                color:var(--teal);font-size:11px;font-weight:600">⚙️ 體循</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ PAGE: 角色選擇 ══ -->
+    <div class="page" id="page-role">
+      <div class="page-inner">
+        <div class="page-title" style="margin-top:4px">選擇角色</div>
+        <div class="page-sub">// select your role</div>
+        <div class="role-grid">
+          <div class="role-card emt" onclick="setRole('emt','EMT','🚑')">
+            <div class="role-icon">🚑</div>
+            <div class="role-name">EMT</div>
+            <div class="role-desc">院前評估通報</div>
+          </div>
+          <div class="role-card np" onclick="setRole('np','NP／急診醫師','👨‍⚕️')">
+            <div class="role-icon">👨‍⚕️</div>
+            <div class="role-name">NP／急診醫師</div>
+            <div class="role-desc">到院評估協調</div>
+          </div>
+          <div class="role-card cvs" onclick="setRole('cvs','CVS','🫀')">
+            <div class="role-icon">🫀</div>
+            <div class="role-name">CVS</div>
+            <div class="role-desc">外科確認就位</div>
+          </div>
+          <div class="role-card or" onclick="setRole('or','OR Leader','🏥')">
+            <div class="role-icon">🏥</div>
+            <div class="role-name">OR Leader</div>
+            <div class="role-desc">手術室備台</div>
+          </div>
+          <div class="role-card perf" onclick="setRole('perf','體循技師','⚙️')">
+            <div class="role-icon">⚙️</div>
+            <div class="role-name">體循技師</div>
+            <div class="role-desc">機器準備就位</div>
+          </div>
+          <div class="role-card nurse" onclick="setRole('nurse','急診護理師','🩺')">
+            <div class="role-icon">🩺</div>
+            <div class="role-name">急診護理師</div>
+            <div class="role-desc">檢傷接收備料</div>
+          </div>
+        </div>
+        <div style="margin-top:16px;display:flex;gap:8px;justify-content:center">
+          <button onclick="showTeamPage()"
+            style="background:var(--bg2);border:1px solid var(--border);
+            border-radius:10px;padding:9px 16px;cursor:pointer;
+            font-size:13px;font-weight:600;color:var(--text);font-family:inherit;
+            display:flex;align-items:center;gap:6px">
+            👥 <span>ECPR 團隊名單</span>
+          </button>
+          <button id="admin-mgmt-btn" onclick="renderAllUsers();loadOncallForm();showPage('users')"
+            style="display:none;background:var(--bg2);border:1px solid var(--border);
+            border-radius:10px;padding:9px 16px;cursor:pointer;
+            font-size:13px;color:var(--muted);font-family:inherit">
+            ⚙️ 進階管理
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: EMT 院前評估 ══ -->
+    <div class="page" id="page-emt">
+      <div class="page-inner" style="padding-bottom:100px">
+        <button class="back-btn" onclick="showPage('role')">返回</button>
+
+        <div style="margin-bottom:20px">
+          <div style="font-size:26px;font-weight:700;margin-bottom:2px">🚑 院前評估</div>
+          <div style="font-size:12px;color:var(--muted);font-family:'Courier New',monospace">// ECPR pre-hospital screening</div>
+        </div>
+
+        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+          padding:12px 16px;margin-bottom:20px;display:flex;align-items:center;gap:12px">
+          <div style="font-size:28px">🆔</div>
+          <div style="flex:1">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:3px">本次通報臨時編號</div>
+            <div style="font-size:18px;font-weight:700;font-family:'Courier New',monospace;
+              letter-spacing:.06em;color:var(--blue)" id="emt-preview-id"></div>
+          </div>
+          <div style="font-size:10px;color:var(--muted);text-align:right;line-height:1.5">
+            到院後<br>與病歷媒合
+          </div>
+        </div>
+
+        <!-- 年齡選擇 -->
+        <div style="margin-bottom:16px">
+          <div style="font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:6px">
+            <div style="width:6px;height:6px;border-radius:50%;background:var(--blue)"></div>
+            患者年齡
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:8px">
+            <button class="age-btn age-warn-btn" data-age="<19" onclick="selectAge(this)">
+              <div style="font-size:24px;font-weight:700">&lt;19</div>
+              <div style="font-size:11px;margin-top:3px;opacity:.7">歲</div>
+              <div style="font-size:10px;margin-top:4px;opacity:.6">需特別評估</div>
+            </button>
+            <button class="age-btn" data-age="19-70" onclick="selectAge(this)">
+              <div style="font-size:24px;font-weight:700">19–70</div>
+              <div style="font-size:11px;margin-top:3px;opacity:.7">歲</div>
+              <div style="font-size:10px;margin-top:4px;opacity:.6">符合年齡條件</div>
+            </button>
+            <button class="age-btn age-over" data-age="71+" onclick="selectAge(this)">
+              <div style="font-size:24px;font-weight:700">71+</div>
+              <div style="font-size:11px;margin-top:3px;opacity:.7">歲</div>
+              <div style="font-size:10px;margin-top:4px;opacity:.6">不符合條件</div>
+            </button>
+          </div>
+          <div id="age-warn" style="display:none;font-size:12px;color:var(--red);background:var(--red-bg);border:1px solid rgba(248,81,73,.3);border-radius:8px;padding:8px 12px">
+            ⚠️ 71 歲以上，不符合 ECPR 啟動條件
+          </div>
+          <div id="age-note" style="display:none;font-size:12px;color:var(--amber);background:var(--amber-bg);border:1px solid rgba(210,153,34,.3);border-radius:8px;padding:8px 12px">
+            ⚠️ 未滿 19 歲，請到院後由專師評估是否適用 ECPR
+          </div>
+        </div>
+
+        <!-- AED 電擊 -->
+        <div style="margin-bottom:16px">
+          <div style="font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:6px">
+            <div style="width:6px;height:6px;border-radius:50%;background:var(--amber)"></div>
+            AED 電擊狀況
+            <span style="font-size:10px;font-weight:400;color:var(--muted)">&nbsp;（對應初始心律）</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <button class="rhythm-btn" data-rhythm="Vf" onclick="selectRhythm(this)">
+              <div style="font-size:28px;margin-bottom:6px">⚡</div>
+              <div style="font-size:16px;font-weight:700">有建議電擊</div>
+              <div style="font-size:11px;margin-top:4px;opacity:.75">AED 建議電擊<br>對應 Vf / pVT</div>
+            </button>
+            <button class="rhythm-btn" data-rhythm="non-shockable" onclick="selectRhythm(this)">
+              <div style="font-size:28px;margin-bottom:6px">🚫</div>
+              <div style="font-size:16px;font-weight:700">無建議電擊</div>
+              <div style="font-size:11px;margin-top:4px;opacity:.75">AED 不建議電擊<br>對應 PEA / Asystole</div>
+            </button>
+          </div>
+          <div id="rhythm-warn" style="display:none;font-size:12px;color:var(--red);background:var(--red-bg);border:1px solid rgba(248,81,73,.3);border-radius:8px;padding:8px 12px;margin-top:8px">
+            ⚠️ 無建議電擊心律，不符合 ECPR 啟動條件
+          </div>
+        </div>
+
+        <!-- 預計到院時間 -->
+        <div style="margin-bottom:16px">
+          <div style="font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:6px">
+            <div style="width:6px;height:6px;border-radius:50%;background:var(--teal)"></div>
+            預計到院時間
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+            <button class="eta-btn-emt" data-eta="5"  onclick="selectETA_EMT(this)"><div style="font-size:22px;font-weight:700">5</div><div style="font-size:10px;opacity:.7">分鐘</div></button>
+            <button class="eta-btn-emt" data-eta="10" onclick="selectETA_EMT(this)"><div style="font-size:22px;font-weight:700">10</div><div style="font-size:10px;opacity:.7">分鐘</div></button>
+            <button class="eta-btn-emt" data-eta="15" onclick="selectETA_EMT(this)"><div style="font-size:22px;font-weight:700">15</div><div style="font-size:10px;opacity:.7">分鐘</div></button>
+            <button class="eta-btn-emt" data-eta="20" onclick="selectETA_EMT(this)"><div style="font-size:22px;font-weight:700">20+</div><div style="font-size:10px;opacity:.7">分鐘</div></button>
+          </div>
+        </div>
+
+        <!-- 確認清單 -->
+        <div style="margin-bottom:16px">
+          <div style="font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:6px">
+            <div style="width:6px;height:6px;border-radius:50%;background:var(--teal)"></div>
+            確認條件
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px" id="inc-list">
+            <div class="big-check-btn" onclick="toggleBig(this,'inc')" data-key="witnessed">
+              <div class="big-check-icon">👁</div>
+              <div class="big-check-label">目擊倒地</div>
+              <div class="big-check-sub">有旁觀者見證</div>
+              <div class="big-check-tick">✓</div>
+            </div>
+            <div class="big-check-btn" onclick="toggleBig(this,'inc')" data-key="cpr">
+              <div class="big-check-icon">🤲</div>
+              <div class="big-check-label">持續 CPR</div>
+              <div class="big-check-sub">旁觀者或 EMS 中</div>
+              <div class="big-check-tick">✓</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 排除條件 -->
+        <div style="margin-bottom:16px">
+          <div style="font-size:13px;color:var(--red);font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:6px">
+            <div style="width:6px;height:6px;border-radius:50%;background:var(--red)"></div>
+            排除條件（勾選→不可啟動）
+          </div>
+          <div class="checklist" id="exc-list">
+            <div class="check-row" onclick="toggle(this,'exc')" style="padding:14px">
+              <div class="check-box" style="width:28px;height:28px;border-radius:7px;font-size:16px;flex-shrink:0">✗</div>
+              <div class="check-text" style="font-size:16px;font-weight:600">癌症末期</div>
+            </div>
+            <div class="check-row" onclick="toggle(this,'exc')" style="padding:14px">
+              <div class="check-box" style="width:28px;height:28px;border-radius:7px;font-size:16px;flex-shrink:0">✗</div>
+              <div class="check-text" style="font-size:16px;font-weight:600">長期臥床 &gt;6個月</div>
+            </div>
+            <div class="check-row" onclick="toggle(this,'exc')" style="padding:14px">
+              <div class="check-box" style="width:28px;height:28px;border-radius:7px;font-size:16px;flex-shrink:0">✗</div>
+              <div class="check-text" style="font-size:16px;font-weight:600">嚴重失智 / 植物人</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="emt-banner" style="display:none;margin-bottom:12px"></div>
+
+        <button class="btn btn-primary" id="emt-submit" disabled onclick="submitEMT()"
+          style="font-size:20px;padding:20px;letter-spacing:.04em;border-radius:14px">
+          📡 送出院前通報
+        </button>
+        <button class="btn btn-ghost" onclick="showPage('role')" style="margin-top:8px">取消</button>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: EMT 已送出 ══ -->
+    <div class="page" id="page-emt-sent">
+      <div class="page-inner">
+        <button class="back-btn" onclick="showPage('role')">返回首頁</button>
+        <div style="text-align:center;padding:20px 0 20px">
+          <div style="font-size:52px;margin-bottom:12px">📡</div>
+          <div style="font-size:20px;font-weight:700;margin-bottom:6px">通報已送出！</div>
+          <div style="font-size:13px;color:var(--muted)">推播給專師・CVS・OR Leader・體循</div>
+        </div>
+
+        <div class="timer">
+          <div class="timer-label">// 通報後經過時間</div>
+          <div class="timer-num" id="emt-timer">00:00</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><div class="card-dot" style="background:var(--blue)"></div>案件摘要</div>
+          <div class="pill-row" id="emt-summary"></div>
+        </div>
+
+        <div id="emt-reply" style="display:none" class="alert alert-green">
+          <div class="alert-icon">✅</div>
+          <div>
+            <div class="alert-title">醫院已確認收到</div>
+            <div class="alert-sub">急診正在準備，請繼續轉運</div>
+          </div>
+        </div>
+
+        <div class="section-label">各單位回應狀態</div>
+        <div class="resp-list" id="emt-resp-list"></div>
+
+        <button class="btn btn-ghost" onclick="showPage('role')" style="margin-top:12px">返回首頁</button>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: 通知清單（專師/CVS/OR/體循共用） ══ -->
+    <div class="page" id="page-notify">
+      <div class="page-inner">
+        <button class="back-btn" onclick="showPage('role')">返回</button>
+        <div id="multi-case-selector" style="display:none;margin-bottom:12px">
+          <div style="font-size:11px;color:var(--muted);font-weight:700;
+            text-transform:uppercase;letter-spacing:.08em;margin-bottom:7px">
+            選擇案件
+          </div>
+          <div id="case-selector-list"></div>
+        </div>
+
+        <div class="alert alert-red" id="notify-alert-L1" style="display:none">
+          <div class="alert-icon" style="font-size:28px">📡</div>
+          <div style="flex:1">
+            <div style="font-size:11px;color:rgba(248,81,73,.8);font-weight:700;
+              letter-spacing:.08em;text-transform:uppercase;margin-bottom:3px">
+              第一層通知 — EMT 院前通報
+            </div>
+            <div class="alert-title" style="font-size:17px">ECPR 啟動通知</div>
+            <div class="alert-sub" id="notify-sub-L1">收到通報，請確認到位</div>
+          </div>
+        </div>
+
+        <div class="alert" id="notify-alert-L2" style="display:none;
+          background:rgba(248,81,73,.18);border:2px solid rgba(248,81,73,.6);
+          animation:pulse-border 1.2s infinite">
+          <div class="alert-icon" style="font-size:28px">🚨</div>
+          <div style="flex:1">
+            <div style="font-size:11px;color:var(--red);font-weight:700;
+              letter-spacing:.08em;text-transform:uppercase;margin-bottom:3px">
+              第二層通知 — ECPR 正式啟動
+            </div>
+            <div class="alert-title" style="font-size:17px;color:var(--red)">請立即就位！</div>
+            <div class="alert-sub" id="notify-sub-L2">低流量計時已開始</div>
+          </div>
+        </div>
+
+        <div class="alert alert-amber" id="notify-alert-cancel" style="display:none">
+          <div class="alert-icon" style="font-size:24px">🚫</div>
+          <div>
+            <div class="alert-title">案件已取消</div>
+            <div class="alert-sub" id="notify-sub-cancel">確認不啟動 ECPR</div>
+          </div>
+        </div>
+
+        <div class="timer">
+          <div class="timer-label" id="notify-timer-label">// 通報後經過時間（請盡速回應）</div>
+          <div class="timer-num" id="notify-timer">00:00</div>
+        </div>
+
+        <div id="cvs-warn-banner" style="display:none;margin-bottom:10px"></div>
+
+        <div class="card">
+          <div class="card-title"><div class="card-dot" style="background:var(--amber)"></div>案件資訊</div>
+          <div class="pill-row" id="notify-case-info"></div>
+        </div>
+
+        <div class="card" id="notify-checklist-card">
+          <div class="card-title"><div class="card-dot" style="background:var(--teal)"></div>確認清單</div>
+          <div class="checklist" id="notify-checklist"></div>
+        </div>
+
+        <div id="sdm-entry-block" style="display:none;margin-bottom:12px">
+          <div style="background:rgba(163,113,247,.1);border:1px solid rgba(163,113,247,.3);
+            border-radius:12px;padding:13px 15px;display:flex;align-items:center;gap:12px">
+            <div style="font-size:22px">📋</div>
+            <div style="flex:1">
+              <div style="font-size:13px;font-weight:700;color:var(--purple);margin-bottom:2px">Quick SDM</div>
+              <div style="font-size:11px;color:var(--muted)" id="sdm-entry-sub">可逆原因評估・Lac/pH 三區間・家屬溝通</div>
+            </div>
+            <button onclick="openAssessForRole()"
+              style="background:rgba(163,113,247,.2);border:1px solid rgba(163,113,247,.4);
+              border-radius:8px;padding:9px 14px;color:var(--purple);font-size:13px;
+              font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap">
+              進入 →
+            </button>
+          </div>
+        </div>
+
+        <div class="card" id="cvs-eta-card" style="display:none">
+          <div class="card-title"><div class="card-dot" style="background:var(--amber)"></div>預計到位時間</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px" id="eta-grid">
+            <button class="btn btn-ghost eta-btn" data-min="5" onclick="pickETA(this)">⚡ 5 分鐘內</button>
+            <button class="btn btn-ghost eta-btn" data-min="10" onclick="pickETA(this)">🚶 10 分鐘內</button>
+            <button class="btn btn-ghost eta-btn" data-min="15" onclick="pickETA(this)">🚗 15 分鐘內</button>
+            <button class="btn btn-ghost eta-btn" data-min="20" onclick="pickETA(this)">📞 20+ 分鐘</button>
+          </div>
+        </div>
+
+        <div class="section-label" id="resp-section-label">CVS 回應狀態</div>
+        <div class="resp-list" id="notify-resp-list"></div>
+
+        <div style="margin-top:14px">
+          <div id="launch-entry" style="display:none;margin-bottom:10px">
+            <div style="background:var(--red-bg);border:1px solid rgba(248,81,73,.35);border-radius:10px;padding:12px 14px">
+              <div style="font-size:11px;color:var(--muted);margin-bottom:4px">🚨 雙確認完成 — 等待專師正式啟動</div>
+              <div style="font-size:12px;color:var(--red);margin-bottom:10px;font-weight:600" id="launch-entry-sub"></div>
+              <button class="btn btn-danger" onclick="showLaunchPage()" style="font-size:15px;padding:14px">
+                🚨 前往正式啟動頁面
+              </button>
+            </div>
+          </div>
+
+          <div id="np-response-block" style="display:none;margin-bottom:8px">
+            <button class="btn btn-success" id="np-confirm-btn" onclick="confirmNPReceived()"
+              style="font-size:15px;padding:14px">
+              ✅ 確認收到院前通報
+            </button>
+            <div id="np-confirm-done" style="display:none;margin-top:8px"
+              class="alert alert-green" style="margin:0">
+              <div class="alert-icon">✅</div>
+              <div>
+                <div class="alert-title" id="np-confirm-time">已確認收到</div>
+                <div class="alert-sub">持續準備中，等待正式啟動</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="cvs-response-block" style="display:none">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;text-align:center">
+              CVS 請回報預計到位時間
+            </div>
+            <button class="btn btn-success" id="notify-confirm-btn" onclick="confirmRole()" disabled>
+              ✅ 確認回報到位時間
+            </button>
+            <button class="btn btn-ghost" onclick="cantCome()"
+              style="margin-top:8px;border-color:rgba(248,81,73,.3);color:var(--red)">
+              ✗ 無法到位（通知專師）
+            </button>
+          </div>
+
+          <div id="non-cvs-received" style="display:none">
+            <div class="alert alert-green" style="margin:0">
+              <div class="alert-icon">📋</div>
+              <div>
+                <div class="alert-title">✅ 已收到 EMT 院前通報</div>
+                <div class="alert-sub" id="non-cvs-sub">請依角色備妥，等待正式啟動通知就位</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="notify-done" style="display:none;margin-top:12px" class="alert alert-green">
+          <div class="alert-icon">✅</div>
+          <div>
+            <div class="alert-title" id="notify-done-title">已確認回應</div>
+            <div class="alert-sub" id="notify-done-sub"></div>
+          </div>
+        </div>
+
+        <div id="launch-notify-block" style="display:none;margin-top:12px">
+          <div style="background:var(--red-bg);border:2px solid rgba(248,81,73,.5);
+            border-radius:12px;padding:14px;text-align:center;animation:pulse-border 1.5s infinite">
+            <div style="font-size:24px;margin-bottom:6px">🚨</div>
+            <div style="font-size:16px;font-weight:700;color:var(--red);margin-bottom:4px">ECPR 正式啟動！</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:14px" id="launch-notify-time"></div>
+            <button class="btn btn-danger" id="arrive-confirm-btn" onclick="confirmArrival()"
+              style="font-size:16px;padding:16px">
+              ✅ 確認已就位
+            </button>
+            <div id="arrive-done" style="display:none;margin-top:10px;
+              font-size:13px;color:var(--teal);font-weight:700">✓ 已確認就位</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: 案件追蹤 ══ -->
+    <div class="page" id="page-track">
+      <div class="page-inner">
+        <button class="back-btn" onclick="showPage('role')">返回</button>
+        <div class="page-title">📍 案件追蹤</div>
+        <div class="page-sub">// live case tracker</div>
+
+        <div id="track-empty" class="alert alert-blue">
+          <div class="alert-icon">📭</div>
+          <div>
+            <div class="alert-title">目前無案件紀錄</div>
+            <div class="alert-sub">EMT 送出通報後自動顯示</div>
+          </div>
+        </div>
+
+        <div id="track-latest" style="display:none;margin-bottom:16px">
+          <div style="font-size:11px;color:var(--muted);font-family:'Courier New',monospace;
+            margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">
+            <span>最新案件</span>
+            <span id="tl-case-id" style="color:var(--blue)"></span>
+          </div>
+          <div style="background:var(--bg1);border:1px solid var(--border);border-radius:14px;padding:16px 14px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+              <div>
+                <div style="font-size:16px;font-weight:700" id="tl-status-text">進行中</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px" id="tl-patient"></div>
+              </div>
+              <div style="text-align:right">
+                <div style="font-size:10px;color:var(--muted);font-family:'Courier New',monospace" id="tl-timer-label">通報後</div>
+                <div style="font-size:24px;font-weight:700;font-family:'Courier New',monospace" id="tl-timer">00:00</div>
+              </div>
+            </div>
+            <div style="position:relative;padding-bottom:28px">
+              <div style="position:absolute;top:11px;left:12px;right:12px;height:2px;background:var(--border2);border-radius:1px"></div>
+              <div id="tl-fill" style="position:absolute;top:11px;left:12px;height:2px;background:var(--blue);border-radius:1px;width:0%;transition:width .5s ease"></div>
+              <div id="tl-nodes" style="display:flex;justify-content:space-between;position:relative;z-index:1"></div>
+            </div>
+          </div>
+          <button onclick="openCaseDetail(S.case && S.case.id)"
+            style="width:100%;background:none;border:1px solid var(--border);border-radius:10px;
+            padding:9px;color:var(--muted);font-size:12px;cursor:pointer;margin-top:8px;font-family:inherit">
+            查看完整時間記錄 →
+          </button>
+        </div>
+
+        <div id="tr-milestones" style="display:none;margin-bottom:12px">
+          <div class="section-label">執行進度
+            <span style="font-size:10px;color:var(--muted);font-weight:400;margin-left:6px">
+              自動 + 手動打卡記錄
+            </span>
+          </div>
+          <!-- 非NP角色唯讀提示 -->
+          <div id="ms-role-hint" style="display:none;align-items:center;gap:8px;
+            background:rgba(210,153,34,.08);border:1px solid rgba(210,153,34,.25);
+            border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:12px;color:var(--amber)">
+            <span style="font-size:16px">🔒</span>
+            <span>手動勾選由 <strong>NP／急診醫師／急診護理師</strong> 操作，您目前為唯讀模式</span>
+          </div>
+
+          <div style="display:flex;align-items:center;margin-bottom:14px;padding:0 4px">
+            <div class="ms-dot-wrap" id="msd-launch">
+              <div class="ms-dot done">✓</div>
+              <div class="ms-dot-label">啟動</div>
+            </div>
+            <div class="ms-line" id="msl-1"></div>
+            <div class="ms-dot-wrap" id="msd-team">
+              <div class="ms-dot" id="msdi-team">○</div>
+              <div class="ms-dot-label">團隊</div>
+            </div>
+            <div class="ms-line" id="msl-2"></div>
+            <div class="ms-dot-wrap" id="msd-cannula">
+              <div class="ms-dot" id="msdi-cannula">○</div>
+              <div class="ms-dot-label">置管</div>
+            </div>
+            <div class="ms-line" id="msl-3"></div>
+            <div class="ms-dot-wrap" id="msd-xray">
+              <div class="ms-dot" id="msdi-xray">○</div>
+              <div class="ms-dot-label">X光</div>
+            </div>
+            <div class="ms-line" id="msl-4"></div>
+            <div class="ms-dot-wrap" id="msd-transfer">
+              <div class="ms-dot" id="msdi-transfer">○</div>
+              <div class="ms-dot-label">轉入</div>
+            </div>
+          </div>
+
+          <!-- 圖例說明 -->
+          <div style="display:flex;gap:12px;margin-bottom:10px;padding:0 2px">
+            <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)">
+              <div style="width:14px;height:14px;border-radius:50%;background:var(--teal);display:flex;align-items:center;justify-content:center;font-size:8px;color:#fff;flex-shrink:0">✓</div>
+              自動記錄
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)">
+              <div style="width:14px;height:14px;border-radius:4px;border:2px solid var(--border2);flex-shrink:0"></div>
+              手動勾選
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <!-- 自動①：ECPR 正式啟動 -->
+            <div style="background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);
+              border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:12px">
+              <div style="width:32px;height:32px;border-radius:50%;background:var(--red);
+                display:flex;align-items:center;justify-content:center;
+                font-size:15px;color:#fff;flex-shrink:0;font-weight:700">✓</div>
+              <div style="flex:1">
+                <div style="font-size:14px;font-weight:700;color:var(--text)">🚨 ECPR 正式啟動</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:3px" id="ms-launch-time">—</div>
+              </div>
+              <div style="font-size:10px;color:var(--teal);background:rgba(56,189,148,.12);
+                border:1px solid rgba(56,189,148,.3);padding:3px 9px;border-radius:20px;font-weight:600">自動</div>
+            </div>
+
+            <!-- 自動②：患者到院 -->
+            <div style="background:rgba(56,189,148,.06);border:1px solid rgba(56,189,148,.25);
+              border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:12px" id="ms-arrived-card">
+              <div id="ms-arrived-icon" style="width:32px;height:32px;border-radius:50%;
+                background:var(--border2);display:flex;align-items:center;justify-content:center;
+                font-size:15px;color:var(--muted);flex-shrink:0">○</div>
+              <div style="flex:1">
+                <div style="font-size:14px;font-weight:700;color:var(--text)">🏥 患者到院</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:3px" id="ms-arrived-time">等待到院...</div>
+              </div>
+              <div style="font-size:10px;color:var(--teal);background:rgba(56,189,148,.12);
+                border:1px solid rgba(56,189,148,.3);padding:3px 9px;border-radius:20px;font-weight:600">自動</div>
+            </div>
+
+            <!-- 分隔線 -->
+            <div style="display:flex;align-items:center;gap:8px;margin:2px 0">
+              <div style="flex:1;height:1px;background:var(--border)"></div>
+              <div style="font-size:10px;color:var(--muted);white-space:nowrap">手動勾選記錄時間</div>
+              <div style="flex:1;height:1px;background:var(--border)"></div>
+            </div>
+
+            <!-- 手動①：團隊就位 -->
+            <div class="check-row milestone-row" id="ms-team"
+              onclick="toggleMilestone('team',this)"
+              style="padding:14px 16px;border-radius:12px;cursor:pointer;user-select:none">
+              <div class="ms-manual-check" id="ms-check-team"
+                style="width:32px;height:32px;border-radius:8px;border:2.5px solid var(--border2);
+                display:flex;align-items:center;justify-content:center;
+                font-size:16px;color:transparent;flex-shrink:0;transition:all .2s;background:var(--bg2)">✓</div>
+              <div style="flex:1;margin-left:12px">
+                <div style="font-size:14px;font-weight:700;color:var(--text)">👥 ECPR 團隊就位</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:3px" id="ms-team-time">點選打卡記錄時間</div>
+              </div>
+              <div id="ms-badge-team" style="font-size:10px;color:var(--muted);background:var(--bg3);
+                border:1px solid var(--border);padding:3px 9px;border-radius:20px">待完成</div>
+            </div>
+
+            <!-- 手動②：導管放置 -->
+            <div class="check-row milestone-row" id="ms-cannula"
+              onclick="toggleMilestone('cannula',this)"
+              style="padding:14px 16px;border-radius:12px;cursor:pointer;user-select:none">
+              <div class="ms-manual-check" id="ms-check-cannula"
+                style="width:32px;height:32px;border-radius:8px;border:2.5px solid var(--border2);
+                display:flex;align-items:center;justify-content:center;
+                font-size:16px;color:transparent;flex-shrink:0;transition:all .2s;background:var(--bg2)">✓</div>
+              <div style="flex:1;margin-left:12px">
+                <div style="font-size:14px;font-weight:700;color:var(--text)">🩺 導管放置完成</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:3px" id="ms-cannula-time">點選打卡記錄時間</div>
+              </div>
+              <div id="ms-badge-cannula" style="font-size:10px;color:var(--muted);background:var(--bg3);
+                border:1px solid var(--border);padding:3px 9px;border-radius:20px">待完成</div>
+            </div>
+
+            <!-- 手動③：X光確認 -->
+            <div class="check-row milestone-row" id="ms-xray"
+              onclick="toggleMilestone('xray',this)"
+              style="padding:14px 16px;border-radius:12px;cursor:pointer;user-select:none">
+              <div class="ms-manual-check" id="ms-check-xray"
+                style="width:32px;height:32px;border-radius:8px;border:2.5px solid var(--border2);
+                display:flex;align-items:center;justify-content:center;
+                font-size:16px;color:transparent;flex-shrink:0;transition:all .2s;background:var(--bg2)">✓</div>
+              <div style="flex:1;margin-left:12px">
+                <div style="font-size:14px;font-weight:700;color:var(--text)">🔬 X光確認導管位置</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:3px" id="ms-xray-time">點選打卡記錄時間</div>
+                <div style="font-size:10px;color:var(--blue);margin-top:3px">🔗 未來串接急診急救系統</div>
+              </div>
+              <div id="ms-badge-xray" style="font-size:10px;color:var(--muted);background:var(--bg3);
+                border:1px solid var(--border);padding:3px 9px;border-radius:20px">待完成</div>
+            </div>
+
+            <!-- 手動④：轉入ICU -->
+            <div class="check-row milestone-row" id="ms-transfer"
+              onclick="toggleMilestone('transfer',this)"
+              style="padding:14px 16px;border-radius:12px;cursor:pointer;user-select:none">
+              <div class="ms-manual-check" id="ms-check-transfer"
+                style="width:32px;height:32px;border-radius:8px;border:2.5px solid var(--border2);
+                display:flex;align-items:center;justify-content:center;
+                font-size:16px;color:transparent;flex-shrink:0;transition:all .2s;background:var(--bg2)">✓</div>
+              <div style="flex:1;margin-left:12px">
+                <div style="font-size:14px;font-weight:700;color:var(--text)">🏨 轉入 ICU</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:3px" id="ms-transfer-time">點選打卡記錄時間</div>
+                <div style="font-size:10px;color:var(--blue);margin-top:3px">🔗 未來串接轉床系統</div>
+              </div>
+              <div id="ms-badge-transfer" style="font-size:10px;color:var(--muted);background:var(--bg3);
+                border:1px solid var(--border);padding:3px 9px;border-radius:20px">待完成</div>
+            </div>
+          </div>
+
+          <div id="ms-summary" style="margin-top:12px;background:var(--bg2);
+            border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:none">
+            <div style="font-size:11px;color:var(--muted);font-weight:700;
+              text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">時間統計</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px">
+              <div>啟動→置管<span id="ms-stat-cannula" style="float:right;font-weight:700;
+                font-family:'Courier New',monospace;color:var(--amber)">—</span></div>
+              <div>啟動→X光<span id="ms-stat-xray" style="float:right;font-weight:700;
+                font-family:'Courier New',monospace;color:var(--amber)">—</span></div>
+              <div>啟動→轉入<span id="ms-stat-transfer" style="float:right;font-weight:700;
+                font-family:'Courier New',monospace;color:var(--amber)">—</span></div>
+              <div>低流量總時間<span id="ms-stat-total" style="float:right;font-weight:700;
+                font-family:'Courier New',monospace;color:var(--red)">—</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tr-cancel" style="display:none"></div>
+
+        <div id="tr-assess-entry" style="display:none;margin-bottom:12px">
+          <div style="background:var(--blue-bg);border:2px solid rgba(47,129,247,.4);
+            border-radius:12px;padding:14px">
+            <div style="font-size:11px;color:var(--blue);font-weight:700;
+              text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">
+              🏥 患者已到院 — 請進行評估
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <button class="btn btn-primary" id="tr-np-assess-btn"
+                onclick="openAssessForRole()" style="font-size:14px;padding:13px;display:none">
+                📋 Quick SDM
+              </button>
+              <button class="btn" id="tr-cvs-assess-btn"
+                onclick="openAssessForRole()"
+                style="background:var(--amber);color:#fff;font-size:14px;padding:13px;display:none">
+                🫀 CVS 評估
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="tr-launch-entry" style="display:none;margin-bottom:12px">
+          <div style="background:var(--red-bg);border:1px solid rgba(248,81,73,.4);border-radius:12px;padding:14px;text-align:center">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:10px">🟢 雙確認完成，等待專師正式啟動</div>
+            <button class="btn btn-danger" onclick="showLaunchPage()" style="font-size:16px;padding:16px">
+              🚨 前往正式啟動
+            </button>
+          </div>
+        </div>
+
+        <div class="section-label" id="track-list-label" style="display:none">所有案件記錄</div>
+        <div id="track-case-list"></div>
+
+      </div>
+    </div>
+
+    <!-- ══ PAGE: 案件詳情 ══ -->
+    <div class="page" id="page-case-detail">
+      <div class="page-inner">
+        <div style="display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;
+          cursor:pointer;margin-bottom:16px;width:fit-content"
+          onclick="showPage('track');updateTrackPage()">← 返回追蹤</div>
+        <div style="font-size:18px;font-weight:700;margin-bottom:2px" id="detail-title">案件詳情</div>
+        <div style="font-size:11px;color:var(--muted);font-family:'Courier New',monospace;margin-bottom:16px" id="detail-id"></div>
+        <div class="card" style="margin-bottom:12px">
+          <div class="card-title">
+            <div class="card-dot" style="background:var(--blue)"></div>案件進度
+          </div>
+          <div id="detail-progress-bar"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><div class="card-dot" style="background:var(--blue)"></div>患者資訊</div>
+          <div class="pill-row" id="detail-patient"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><div class="card-dot" style="background:var(--teal)"></div>完整時間記錄</div>
+          <div id="detail-timeline"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><div class="card-dot" style="background:var(--amber)"></div>各單位回應</div>
+          <div class="resp-list" id="detail-resp"></div>
+        </div>
+        <div class="card" id="detail-np-card" style="display:none">
+          <div class="card-title"><div class="card-dot" style="background:var(--purple)"></div>NP 二次評估</div>
+          <div class="pill-row" id="detail-np"></div>
+        </div>
+        <div class="card" id="detail-cvs-card" style="display:none">
+          <div class="card-title"><div class="card-dot" style="background:var(--amber)"></div>CVS 評估</div>
+          <div class="pill-row" id="detail-cvs"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: 正式啟動（NP／專師專用） ══ -->
+    <div class="page" id="page-launch">
+      <div class="page-inner">
+        <button class="back-btn" onclick="showPage('track');updateTrackPage()">返回</button>
+        <div class="page-title">🚨 正式啟動確認</div>
+        <div class="page-sub">// specialist final authorization</div>
+
+        <div class="card" style="margin-bottom:12px">
+          <div class="card-title"><div class="card-dot" style="background:var(--teal)"></div>雙確認狀態</div>
+          <div class="resp-row" style="margin-bottom:8px">
+            <div class="resp-avatar" style="background:rgba(63,185,80,.15)">👨‍⚕️</div>
+            <div style="flex:1">
+              <div class="resp-name">NP 到院評估</div>
+              <div class="resp-status" id="launch-np-status">確認中...</div>
+            </div>
+            <span class="resp-badge" id="launch-np-badge">確認中</span>
+          </div>
+          <div class="resp-row">
+            <div class="resp-avatar" style="background:rgba(210,153,34,.15)">🫀</div>
+            <div style="flex:1">
+              <div class="resp-name">CVS 置管評估</div>
+              <div class="resp-status" id="launch-cvs-status">確認中...</div>
+            </div>
+            <span class="resp-badge" id="launch-cvs-badge">確認中</span>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:12px">
+          <div class="card-title"><div class="card-dot" style="background:var(--blue)"></div>案件摘要</div>
+          <div class="pill-row" id="launch-summary"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title"><div class="card-dot" style="background:var(--amber)"></div>各單位就位狀態</div>
+          <div class="resp-list" id="launch-resp-list"></div>
+        </div>
+
+        <div id="launch-not-ready" class="alert alert-amber" style="margin-bottom:12px;display:none">
+          <div class="alert-icon">⏳</div>
+          <div>
+            <div class="alert-title">等待確認完成</div>
+            <div class="alert-sub">NP 評估或 CVS 確認，擇一完成即可啟動</div>
+          </div>
+        </div>
+
+        <button class="btn btn-danger" id="launch-btn" onclick="officialLaunch()"
+          style="font-size:17px;padding:18px;letter-spacing:.03em;margin-bottom:10px"
+          disabled>
+          🚨 一鍵正式啟動 ECPR
+        </button>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: Quick SDM ══ -->
+    <div class="page" id="page-assess-np">
+      <div class="page-inner" style="padding-bottom:100px">
+        <button class="back-btn" onclick="showPage('notify')">返回</button>
+
+        <div style="background:linear-gradient(135deg,rgba(163,113,247,.18),rgba(47,129,247,.1));
+          border:1px solid rgba(163,113,247,.4);border-radius:14px;
+          padding:16px;margin-bottom:12px;text-align:center">
+          <div style="font-size:11px;color:var(--purple);font-weight:700;letter-spacing:.1em;
+            text-transform:uppercase;margin-bottom:4px">到院評估 ／ 家屬溝通</div>
+          <div style="font-size:22px;font-weight:700;margin-bottom:4px">Quick SDM</div>
+          <div style="font-size:12px;color:var(--muted)">急診醫師 ／ 專師 ／ CVS 共用</div>
+        </div>
+
+        <div id="sdm-done-bar" style="display:none;margin-bottom:12px;
+          background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.3);
+          border-radius:10px;padding:11px 14px;align-items:center;gap:10px">
+          <div style="font-size:18px">✅</div>
+          <div style="flex:1">
+            <div style="font-size:13px;font-weight:700;color:var(--teal)">Quick SDM 已完成</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px" id="sdm-done-time"></div>
+          </div>
+          <div style="font-size:11px;color:var(--muted)">可修改後重新存檔</div>
+        </div>
+
+        <div class="card" style="margin-bottom:12px">
+          <div class="card-title">
+            <div class="card-dot" style="background:var(--amber)"></div>
+            可能原因評估
+            <span style="font-size:10px;color:var(--muted);font-weight:400;margin-left:4px">勾選懷疑原因</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div class="check-row" onclick="toggle(this,'task')" style="padding:13px 12px">
+              <div class="check-box">✓</div>
+              <div class="check-text" style="font-size:14px;font-weight:600">
+                ACS<div class="check-sub">急性冠心症</div>
+              </div>
+            </div>
+            <div class="check-row" onclick="toggle(this,'task')" style="padding:13px 12px">
+              <div class="check-box">✓</div>
+              <div class="check-text" style="font-size:14px;font-weight:600">
+                PE<div class="check-sub">肺栓塞</div>
+              </div>
+            </div>
+            <div class="check-row" onclick="toggle(this,'task')" style="padding:13px 12px">
+              <div class="check-box">✓</div>
+              <div class="check-text" style="font-size:14px;font-weight:600">
+                低體溫<div class="check-sub">&lt;30°C</div>
+              </div>
+            </div>
+            <div class="check-row" onclick="toggle(this,'task')" style="padding:13px 12px">
+              <div class="check-box">✓</div>
+              <div class="check-text" style="font-size:14px;font-weight:600">
+                毒物/藥物<div class="check-sub">過量</div>
+              </div>
+            </div>
+            <div class="check-row" onclick="toggle(this,'task')" style="padding:13px 12px">
+              <div class="check-box">✓</div>
+              <div class="check-text" style="font-size:14px;font-weight:600">
+                心肌炎<div class="check-sub">急性</div>
+              </div>
+            </div>
+            <div class="check-row" onclick="toggle(this,'task')" style="padding:13px 12px">
+              <div class="check-box">✓</div>
+              <div class="check-text" style="font-size:14px;font-weight:600">
+                不明原因<div class="check-sub">待查</div>
+              </div>
+            </div>
+          </div>
+          <div class="field" style="margin-top:10px">
+            <label>補充說明</label>
+            <input type="text" id="np-cause-note" placeholder="例：心電圖ST上升，疑似前壁STEMI">
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:12px;border-color:rgba(163,113,247,.35)">
+          <div class="card-title">
+            <div class="card-dot" style="background:var(--purple)"></div>
+            Lactate ／ pH　
+            <span style="font-size:10px;color:var(--muted);font-weight:400">神經功能預後（NGO）三區間判讀</span>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+            <div>
+              <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px">
+                Lactate（mmol/L）<span style="font-size:10px">細胞缺氧</span>
+              </label>
+              <input type="number" id="np-lactate" placeholder="輸入數值"
+                step="0.1" min="0" max="30" oninput="updateLactateHint(this.value)"
+                style="width:100%;background:var(--bg2);border:2px solid var(--border);
+                border-radius:10px;padding:12px;color:var(--text);font-family:'Courier New',monospace;
+                font-size:22px;font-weight:700;outline:none;text-align:center">
+              <div id="lactate-hint" style="font-size:11px;margin-top:5px;text-align:center"></div>
+            </div>
+            <div>
+              <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px">
+                pH<span style="font-size:10px;margin-left:4px">細胞受損程度</span>
+              </label>
+              <input type="number" id="np-ph" placeholder="輸入數值"
+                step="0.01" min="6.5" max="7.8" oninput="updatePHHint(this.value)"
+                style="width:100%;background:var(--bg2);border:2px solid var(--border);
+                border-radius:10px;padding:12px;color:var(--text);font-family:'Courier New',monospace;
+                font-size:22px;font-weight:700;outline:none;text-align:center">
+              <div id="ph-hint" style="font-size:11px;margin-top:5px;text-align:center"></div>
+            </div>
+          </div>
+
+          <div style="border-radius:10px;overflow:hidden;border:1px solid var(--border);margin-bottom:10px">
+            <div style="display:grid;grid-template-columns:auto 1fr 1fr auto;
+              background:var(--bg3);padding:7px 10px;
+              font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase">
+              <div style="padding-right:8px">區間</div>
+              <div>Lactate</div>
+              <div>pH</div>
+              <div style="padding-left:8px">存活率</div>
+            </div>
+            <div id="zone-row-green"
+              style="display:grid;grid-template-columns:auto 1fr 1fr auto;
+              padding:10px;background:rgba(63,185,80,.08);border-top:1px solid var(--border)">
+              <div style="font-size:13px;padding-right:10px">✅</div>
+              <div style="font-size:13px;font-weight:700;color:var(--teal)">&lt; 6</div>
+              <div style="font-size:13px;font-weight:700;color:var(--teal)">≥ 7.0</div>
+              <div style="font-size:12px;color:var(--teal);padding-left:8px;white-space:nowrap">≥10%</div>
+            </div>
+            <div id="zone-row-amber"
+              style="display:grid;grid-template-columns:auto 1fr 1fr auto;
+              padding:10px;background:rgba(210,153,34,.08);border-top:1px solid var(--border)">
+              <div style="font-size:13px;padding-right:10px">⚠️</div>
+              <div style="font-size:13px;font-weight:700;color:var(--amber)">6–11</div>
+              <div style="font-size:13px;font-weight:700;color:var(--amber)">6.9–7.0</div>
+              <div style="font-size:12px;color:var(--amber);padding-left:8px;white-space:nowrap">5–10%</div>
+            </div>
+            <div id="zone-row-red"
+              style="display:grid;grid-template-columns:auto 1fr 1fr auto;
+              padding:10px;background:rgba(248,81,73,.08);border-top:1px solid var(--border)">
+              <div style="font-size:13px;padding-right:10px">❌</div>
+              <div style="font-size:13px;font-weight:700;color:var(--red)">&gt; 11</div>
+              <div style="font-size:13px;font-weight:700;color:var(--red)">&lt; 6.9</div>
+              <div style="font-size:12px;color:var(--red);padding-left:8px;white-space:nowrap">&lt;5%</div>
+            </div>
+          </div>
+
+          <div id="lab-interpret" style="display:none;border-radius:10px;padding:12px 14px;
+            font-size:13px;line-height:1.7;font-weight:500"></div>
+
+          <div style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.5">
+            ※ 本院24例驗證：存活組Lac中位數6.23 vs 死亡組11.53 mmol/L；存活組pH 7.088 vs 死亡組6.892<br>
+            ※ 切點為文獻估計值，需結合整體臨床判斷
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:12px">
+          <div class="card-title">
+            <div class="card-dot" style="background:var(--blue)"></div>
+            溝通步驟確認
+          </div>
+
+          <div style="font-size:11px;color:var(--muted);font-weight:700;
+            text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">家屬狀態</div>
+          <div class="checklist" style="margin-bottom:12px">
+            <div class="check-row" onclick="toggle(this,'task')" style="padding:13px 14px">
+              <div class="check-box">✓</div>
+              <div class="check-text" style="font-size:15px">家屬已到場<div class="check-sub">或正趕來中</div></div>
+            </div>
+          </div>
+
+          <div style="font-size:11px;color:var(--muted);font-weight:700;
+            text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">已向家屬說明</div>
+          <div class="checklist" style="margin-bottom:12px">
+            <div class="check-row" onclick="toggle(this,'task')" style="padding:13px 14px">
+              <div class="check-box">✓</div>
+              <div class="check-text" style="font-size:15px">ECPR 目的、風險與可能結果<div class="check-sub">存活率・神經功能恢復・可能併發症</div></div>
+            </div>
+            <div class="check-row" onclick="toggle(this,'task')" style="padding:13px 14px">
+              <div class="check-box">✓</div>
+              <div class="check-text" style="font-size:15px">
+                Lactate／pH 數值與預後意義
+                <div class="check-sub" id="sdm-lab-sub" style="color:var(--muted)">請先填入上方數值</div>
+              </div>
+            </div>
+            <div class="check-row" onclick="toggle(this,'task')" style="padding:13px 14px">
+              <div class="check-box">✓</div>
+              <div class="check-text" style="font-size:15px">ECMO 啟動後難以撤管的倫理考量<div class="check-sub">尊重病人自主</div></div>
+            </div>
+          </div>
+
+          <div style="font-size:11px;color:var(--muted);font-weight:700;
+            text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">家屬決定</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+            <div class="check-row" onclick="selectFamilyDecision(this,'agree')" id="family-agree"
+              style="padding:14px;flex-direction:column;text-align:center;gap:6px">
+              <div style="font-size:20px">✅</div>
+              <div style="font-size:14px;font-weight:700">同意 ECPR</div>
+            </div>
+            <div class="check-row" onclick="selectFamilyDecision(this,'refuse')" id="family-refuse"
+              style="padding:14px;flex-direction:column;text-align:center;gap:6px">
+              <div style="font-size:20px">🚫</div>
+              <div style="font-size:14px;font-weight:700">不同意</div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>溝通記錄（代表人・決定）</label>
+            <input type="text" id="np-sdm-note" placeholder="例：女兒王小明代理，理解後同意啟動"
+              style="font-size:14px;padding:11px 12px">
+          </div>
+        </div>
+
+        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;
+          padding:16px">
+          <div style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:12px">
+            存檔後 CVS 將同步收到評估結果，可進行置管評估
+          </div>
+          <button class="btn btn-success" id="np-assess-submit" onclick="submitNPAssess()"
+            style="font-size:16px;padding:16px;margin-bottom:10px">
+            💾 存檔 Quick SDM，通知 CVS
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ PAGE: CVS 評估 ══ -->
+    <div class="page" id="page-assess-cvs">
+      <div class="page-inner" style="padding-bottom:100px">
+        <button class="back-btn" onclick="showPage('notify')">返回</button>
+
+        <div style="background:linear-gradient(135deg,rgba(210,153,34,.18),rgba(248,81,73,.1));
+          border:1px solid rgba(210,153,34,.4);border-radius:14px;
+          padding:16px;margin-bottom:16px;text-align:center">
+          <div style="font-size:11px;color:var(--amber);font-weight:700;letter-spacing:.1em;
+            text-transform:uppercase;margin-bottom:4px">CVS 到院評估</div>
+          <div style="font-size:22px;font-weight:700;margin-bottom:4px">🫀 CVS 確認啟動</div>
+          <div style="font-size:12px;color:var(--muted)">評估後按下方「正式啟動」，SDM 選填</div>
+        </div>
+
+        <!-- Quick SDM（選填） -->
+        <div style="background:rgba(163,113,247,.08);border:1px solid rgba(163,113,247,.25);
+          border-radius:12px;padding:12px 14px;margin-bottom:12px;
+          display:flex;align-items:center;gap:12px">
+          <div style="font-size:22px">🗣️</div>
+          <div style="flex:1">
+            <div style="font-size:13px;font-weight:700;margin-bottom:2px">Quick SDM
+              <span style="font-size:10px;color:var(--muted);font-weight:400;margin-left:6px">選填・不需強制完成</span>
+            </div>
+            <div style="font-size:11px;color:var(--muted)" id="cvs-sdm-status">查看 Lactate・pH 判讀 / 家屬溝通紀錄</div>
+          </div>
+          <button onclick="goToAssess()" style="background:rgba(163,113,247,.2);
+            border:1px solid rgba(163,113,247,.4);border-radius:8px;
+            padding:8px 12px;color:var(--purple);font-size:12px;
+            font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap">
+            進入 →
+          </button>
+        </div>
+
+        <!-- SDM 結果摘要（有填才顯示） -->
+        <div class="card" id="cvs-np-summary" style="margin-bottom:12px;display:none">
+          <div class="card-title"><div class="card-dot" style="background:var(--purple)"></div>
+            Quick SDM 結果
+          </div>
+          <div id="cvs-np-summary-body" style="font-size:13px;color:var(--muted);line-height:1.9">
+            尚未完成 Quick SDM
+          </div>
+        </div>
+
+        <!-- 置管備註（選填） -->
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title"><div class="card-dot" style="background:var(--amber)"></div>
+            置管備註 <span style="font-size:10px;color:var(--muted);font-weight:400;margin-left:4px">選填</span>
+          </div>
+          <div class="field" style="margin-top:4px">
+            <input type="text" id="cvs-vessel-note"
+              placeholder="例：右股動靜脈，超音波引導下置管"
+              style="font-size:14px">
+          </div>
+          <input type="hidden" id="cvs-risk-note" value="">
+        </div>
+
+        <div style="background:var(--bg2);border:2px solid rgba(248,81,73,.4);
+          border-radius:16px;padding:18px">
+
+          <button class="btn btn-danger" id="cvs-launch-btn" onclick="cvsOfficialLaunch()"
+            style="font-size:20px;padding:22px;letter-spacing:.04em;border-radius:14px;
+            margin-bottom:10px;box-shadow:0 4px 24px rgba(248,81,73,.4)">
+            🚨 一鍵正式啟動 ECPR
+          </button>
+
+          <div id="cvs-deny-section" style="margin-top:4px">
+            <button class="btn btn-ghost" id="cvs-deny-toggle"
+              onclick="toggleCVSDenySection()"
+              style="border-color:rgba(248,81,73,.4);color:var(--red);font-size:14px;padding:13px">
+              ✗ CVS 技術否決（不可置管）
+            </button>
+            <div id="cvs-deny-form" style="display:none;margin-top:10px;
+              background:var(--red-bg);border:1px solid rgba(248,81,73,.3);
+              border-radius:10px;padding:14px">
+              <div style="font-size:12px;color:var(--red);font-weight:700;margin-bottom:10px">
+                ⚠️ CVS 技術否決 — 請填寫原因（記錄於案件）
+              </div>
+              <div class="field" style="margin-bottom:10px">
+                <label>否決原因（必填）</label>
+                <select id="cvs-deny-reason" style="width:100%;background:var(--bg2);
+                  border:1px solid var(--border);border-radius:8px;padding:9px 12px;
+                  color:var(--text);font-family:inherit;font-size:14px;outline:none">
+                  <option value="">請選擇</option>
+                  <option value="vessel">血管解剖不適合置管</option>
+                  <option value="aorta">主動脈病變（剝離/嚴重鈣化）</option>
+                  <option value="bleed">出血風險過高</option>
+                  <option value="futile">整體臨床判斷無效醫療</option>
+                  <option value="family">家屬最終撤回同意</option>
+                  <option value="other">其他原因</option>
+                </select>
+              </div>
+              <div class="field" style="margin-bottom:12px">
+                <label>補充說明</label>
+                <input type="text" id="cvs-deny-note"
+                  placeholder="例：雙側股動脈嚴重鈣化，無法建立通道"
+                  style="font-size:14px">
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <button class="btn btn-ghost" onclick="toggleCVSDenySection()">取消</button>
+                <button class="btn btn-danger" onclick="cvsDeny()">確認技術否決</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ PAGE: 建立/編輯帳號 ══ -->
+    <div class="page" id="page-register">
+      <div class="page-inner" style="padding-bottom:80px">
+        <button class="back-btn" onclick="showPage('login');renderLoginUsers()">返回</button>
+        <div class="page-title" id="reg-title">建立帳號</div>
+        <div class="page-sub">// create / edit user profile</div>
+
+        <div class="card">
+          <div class="card-title"><div class="card-dot" style="background:var(--blue)"></div>基本資料</div>
+          <div class="field">
+            <label>姓名</label>
+            <input type="text" id="reg-name" placeholder="例：陳胤嘉">
+          </div>
+          <div class="field">
+            <label>職稱（選填）</label>
+            <input type="text" id="reg-title-field" placeholder="例：主治醫師、專科護理師">
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="field">
+              <label>📟 MVP 碼</label>
+              <input type="text" id="reg-mvp" placeholder="例：1234" maxlength="6"
+                style="font-family:'Courier New',monospace;font-size:20px;font-weight:700;
+                letter-spacing:.12em;text-align:center;padding:12px 8px">
+            </div>
+            <div class="field">
+              <label>☎️ 院內分機</label>
+              <input type="text" id="reg-ext" placeholder="例：1920" maxlength="6"
+                style="font-family:'Courier New',monospace;font-size:20px;font-weight:700;
+                letter-spacing:.12em;text-align:center;padding:12px 8px">
+            </div>
+          </div>
+          <div class="field">
+            <label>手機號碼（備用）</label>
+            <input type="tel" id="reg-phone" placeholder="例：0912-345-678">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><div class="card-dot" style="background:var(--amber)"></div>職類</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px" id="reg-role-grid">
+            <button class="login-role-btn" data-role="emt"   onclick="regSelectRole(this)"><div class="lr-icon">🚑</div><div class="lr-name">EMT</div></button>
+            <button class="login-role-btn" data-role="np"    onclick="regSelectRole(this)"><div class="lr-icon">👨‍⚕️</div><div class="lr-name">NP／急診醫師</div></button>
+            <button class="login-role-btn" data-role="nurse" onclick="regSelectRole(this)"><div class="lr-icon">🩺</div><div class="lr-name">急診護理師</div></button>
+            <button class="login-role-btn" data-role="cvs"   onclick="regSelectRole(this)"><div class="lr-icon">🫀</div><div class="lr-name">CVS</div></button>
+            <button class="login-role-btn" data-role="or"    onclick="regSelectRole(this)"><div class="lr-icon">🏥</div><div class="lr-name">OR Leader</div></button>
+            <button class="login-role-btn" data-role="perf"  onclick="regSelectRole(this)"><div class="lr-icon">⚙️</div><div class="lr-name">體循技師</div></button>
+            <button class="login-role-btn" data-role="admin" onclick="regSelectRole(this)"><div class="lr-icon">🔧</div><div class="lr-name">管理者</div></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><div class="card-dot" style="background:var(--purple)"></div>設定 PIN 碼（5位數）</div>
+          <div style="text-align:center;margin-bottom:12px">
+            <div class="pin-dots" id="reg-pin-dots">
+              <div class="pin-dot"></div><div class="pin-dot"></div>
+              <div class="pin-dot"></div><div class="pin-dot"></div>
+              <div class="pin-dot"></div>
+            </div>
+            <div style="font-size:11px;color:var(--muted);margin-top:6px" id="reg-pin-hint">請輸入 5 位 PIN 碼</div>
+            <button onclick="regPinClear();'00000'.split('').forEach(d=>regPinPress(d))"
+              style="margin-top:8px;background:var(--bg3);border:1px solid var(--border);
+              border-radius:6px;padding:5px 14px;font-size:11px;color:var(--muted);
+              cursor:pointer;font-family:inherit">
+              快速填入預設 00000
+            </button>
+          </div>
+          <div class="pin-grid">
+            <button class="pin-key" onclick="regPinPress('1')">1</button>
+            <button class="pin-key" onclick="regPinPress('2')">2</button>
+            <button class="pin-key" onclick="regPinPress('3')">3</button>
+            <button class="pin-key" onclick="regPinPress('4')">4</button>
+            <button class="pin-key" onclick="regPinPress('5')">5</button>
+            <button class="pin-key" onclick="regPinPress('6')">6</button>
+            <button class="pin-key" onclick="regPinPress('7')">7</button>
+            <button class="pin-key" onclick="regPinPress('8')">8</button>
+            <button class="pin-key" onclick="regPinPress('9')">9</button>
+            <button class="pin-key del" onclick="regPinDel()" style="grid-column:1">←</button>
+            <button class="pin-key" onclick="regPinPress('0')" style="grid-column:2">0</button>
+            <button class="pin-key del" onclick="regPinClear()">✕</button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" onclick="saveUser()" style="margin-bottom:8px">
+          ✅ 儲存帳號
+        </button>
+        <button class="btn btn-ghost" onclick="showPage('login');renderLoginUsers()">取消</button>
+        <button class="btn btn-ghost" id="reg-delete-btn" style="display:none;margin-top:8px;
+          border-color:rgba(248,81,73,.3);color:var(--red)" onclick="deleteUser()">
+          🗑 刪除此帳號
+        </button>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: 團隊名單 ══ -->
+    <div class="page" id="page-team">
+      <div class="page-inner" style="padding-bottom:80px">
+        <button class="back-btn" onclick="showPage('role')">返回</button>
+
+        <div style="margin-bottom:20px">
+          <div style="font-size:22px;font-weight:700;margin-bottom:2px">👥 ECPR 團隊名單</div>
+          <div style="font-size:12px;color:var(--muted);font-family:'Courier New',monospace">// team roster & on-call schedule</div>
+        </div>
+
+        <div id="team-oncall-banner" style="background:rgba(210,153,34,.1);
+          border:1px solid rgba(210,153,34,.3);border-radius:12px;
+          padding:13px 15px;margin-bottom:16px;display:none">
+          <div style="font-size:11px;color:var(--amber);font-weight:700;
+            text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">
+            今日值班
+          </div>
+          <div id="team-oncall-content"></div>
+        </div>
+
+        <div id="team-role-groups"></div>
+
+        <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+          <button class="btn btn-primary" onclick="openRegister();showPage('register')"
+            style="font-size:15px;padding:14px">
+            ＋ 新增 ECPR 人員
+          </button>
+        </div>
+
+        <div id="team-admin-section" style="display:none;margin-top:16px">
+          <div class="section-label">今日值班設定</div>
+          <div class="card">
+            <div class="card-title">
+              <div class="card-dot" style="background:var(--amber)"></div>
+              當日值班覆寫
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
+              若當日值班與固定名單不同，在此覆寫（影響推播通知顯示）
+            </div>
+            <div class="field">
+              <label>🫀 今日CVS 姓名</label>
+              <input type="text" id="oc-cvs-name" placeholder="留空則用固定名單">
+            </div>
+            <div class="field">
+              <label>📟 今日CVS MVP碼</label>
+              <input type="text" id="oc-cvs-mvp" placeholder="例：1234"
+                style="font-family:'Courier New',monospace;font-size:18px;font-weight:700;letter-spacing:.1em;text-align:center">
+            </div>
+            <div class="field">
+              <label>📱 今日CVS 手機（備用）</label>
+              <input type="tel" id="oc-cvs-phone" placeholder="0912-345-678">
+            </div>
+            <button class="btn btn-success" onclick="saveOncall()" style="margin-top:4px">
+              💾 儲存今日值班
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ PAGE: 人員管理（管理者） ══ -->
+    <div class="page" id="page-users">
+      <div class="page-inner">
+        <button class="back-btn" onclick="showPage('role')">返回</button>
+        <div class="page-title">👥 人員管理</div>
+        <div class="page-sub">// ECPR team roster</div>
+        <div id="all-user-list"></div>
+        <button class="btn btn-primary" onclick="openRegister()" style="margin-top:4px">
+          ＋ 新增人員
+        </button>
+
+        <div class="section-label" style="margin-top:20px">今日值班覆寫</div>
+        <div class="card">
+          <div class="card-title"><div class="card-dot" style="background:var(--amber)"></div>
+            當日值班（覆寫固定名單）
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
+            若當日值班與固定名單不同，在此覆寫
+          </div>
+          <div class="field">
+            <label>🫀 今日CVS 姓名</label>
+            <input type="text" id="oc-cvs-name-admin" placeholder="留空則用固定名單">
+          </div>
+          <div class="field">
+            <label>📟 今日CVS MVP碼</label>
+            <input type="text" id="oc-cvs-mvp-admin" placeholder="例：1234"
+              style="font-family:'Courier New',monospace;font-size:18px;font-weight:700;letter-spacing:.1em">
+          </div>
+          <div class="field">
+            <label>🫀 今日CVS 手機（備用）</label>
+            <input type="tel" id="oc-cvs-phone-admin" placeholder="0912-345-678">
+          </div>
+          <button class="btn btn-success" onclick="saveOncall()" style="margin-top:4px">
+            💾 儲存今日值班
+          </button>
+        </div>
+      </div>
+    </div>
+  <nav class="bottom-nav" id="bottom-nav">
+    <button class="nav-btn" id="nb-home" onclick="navTo('role')">
+      <span class="ni">🏠</span><span>首頁</span>
+    </button>
+    <div class="nav-divider"></div>
+    <button class="nav-btn nav-track" id="nb-track" onclick="navTo('track')">
+      <span class="ni">📍</span><span>案件追蹤</span>
+      <span class="nav-badge" id="nb-badge"></span>
+    </button>
+    <div class="nav-divider"></div>
+    <button class="nav-btn" id="nb-notify" onclick="navTo('notify')">
+      <span class="ni">🔔</span><span>通知</span>
+    </button>
+  </nav>
+
+</div><!-- /app -->
+
+<div id="toast"></div>
+
+<!-- 全域確認 Modal -->
+<div id="confirm-modal" style="display:none;position:fixed;inset:0;z-index:9999;
+  background:rgba(0,0,0,.7);backdrop-filter:blur(4px);
+  align-items:center;justify-content:center;padding:20px">
+  <div style="background:var(--bg1);border:1px solid var(--border);border-radius:18px;
+    padding:24px 20px;width:100%;max-width:340px;text-align:center">
+    <div style="font-size:36px;margin-bottom:12px" id="cm-icon">🚨</div>
+    <div style="font-size:17px;font-weight:700;margin-bottom:8px" id="cm-title">確認啟動</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:20px;line-height:1.6" id="cm-msg"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <button onclick="confirmModal(false)"
+        style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;
+        padding:13px;color:var(--muted);font-size:15px;font-weight:600;cursor:pointer;font-family:inherit">
+        取消
+      </button>
+      <button id="cm-ok" onclick="confirmModal(true)"
+        style="background:var(--red);border:none;border-radius:10px;
+        padding:13px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">
+        確認啟動
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══ STATE ══
+const S = {
+  role: null,
+  roleName: '',
+  roleIcon: '',
+  case: JSON.parse(localStorage.getItem('ecpr_case') || 'null'),
+  timers: {},
+};
+
+const TASKS = {
+  np:    ['確認納入／排除條件','評估可逆原因（ACS・PE・低體溫）','家屬溝通（Quick SDM，視情況）','確認葉克膜設備可用'],
+  nurse: ['確認收到通報','通知檢傷備料','協助清出急救區','備妥ECPR耗材車'],
+  cvs:   ['確認收到通報','評估ECMO置管可行性','確認到位時間'],
+  or:    ['確認收到通報','手術室清空備用','ECMO機器推入定位','無菌鋪設準備'],
+  perf:  ['確認收到通報','ECMO機器開機預熱','管路預充完成','備血確認'],
+};
+
+function setRole(role, name, icon) {
+  S.role = role; S.roleName = name; S.roleIcon = icon;
+  sessionStorage.setItem('ecpr_role', role);
+  sessionStorage.setItem('ecpr_role_name', name);
+  sessionStorage.setItem('ecpr_role_icon', icon || '');
+  document.getElementById('role-chip').textContent = (icon ? icon + ' ' : '') + name;
+  document.getElementById('role-chip').classList.add('set');
+  document.getElementById('bottom-nav').classList.add('visible');
+  const adminBtn = document.getElementById('admin-mgmt-btn');
+  if (adminBtn) adminBtn.style.display = role === 'admin' ? 'block' : 'none';
+  if (role === 'emt') {
+    showPage('emt');
+    if (!window._pendingCaseId) {
+      const now = new Date();
+      window._pendingCaseId = 'ECPR-' + now.toISOString().slice(0,10).replace(/-/g,'') + '-' + String(Math.floor(Math.random()*900)+100);
+    }
+    const previewEl = document.getElementById('emt-preview-id');
+    if (previewEl) previewEl.textContent = window._pendingCaseId;
+  } else if (role === 'admin') {
+    showPage('role');
+  } else {
+    const hasCase = S.case && S.case.status !== 'cancelled';
+    if (hasCase) { loadNotifyPage(); showPage('notify'); }
+    else { updateTrackPage(); showPage('track'); }
+  }
+  updateNavActive();
+}
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function navTo(id) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const map = { role:'nb-home', track:'nb-track', notify:'nb-notify' };
+  if (map[id]) document.getElementById(map[id])?.classList.add('active');
+  if (id === 'track') { updateTrackPage(); showPage('track'); }
+  else if (id === 'notify') {
+    if (!S.role || S.role === 'emt') { showPage('role'); return; }
+    const hasCase = S.case && S.case.status !== 'cancelled';
+    if (hasCase) { loadNotifyPage(); showPage('notify'); }
+    else { updateTrackPage(); showPage('track'); }
+  } else { showPage(id); }
+}
+
+function updateNavActive() {
+  const badge = document.getElementById('nb-badge');
+  if (S.case && S.case.status === 'active') { badge.classList.add('on'); badge.textContent = '●'; }
+  else badge.classList.remove('on');
+}
+
+function toggle(el, type) {
+  el.classList.toggle('on');
+  if (type === 'exc') { el.classList.toggle('excluded', el.classList.contains('on')); checkEMT(); }
+}
+
+function toggleBig(el, type) { el.classList.toggle('on'); checkEMT(); }
+
+let _emtAge = null, _emtRhythm = null, _emtETA = null;
+
+function selectAge(btn) {
+  document.querySelectorAll('.age-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  _emtAge = btn.dataset.age;
+  document.getElementById('age-warn').style.display = (_emtAge === '71+') ? 'block' : 'none';
+  document.getElementById('age-note').style.display = (_emtAge === '<19') ? 'block' : 'none';
+  checkEMT();
+}
+
+function selectRhythm(btn) {
+  document.querySelectorAll('.rhythm-btn').forEach(b => b.classList.remove('selected-yes','selected-no'));
+  const isShockable = btn.dataset.rhythm === 'Vf';
+  btn.classList.add(isShockable ? 'selected-yes' : 'selected-no');
+  _emtRhythm = btn.dataset.rhythm;
+  document.getElementById('rhythm-warn').style.display = isShockable ? 'none' : 'block';
+  checkEMT();
+}
+
+function selectETA_EMT(btn) {
+  document.querySelectorAll('.eta-btn-emt').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  _emtETA = btn.dataset.eta;
+  checkEMT();
+}
+
+function checkEMT() {
+  const incOK = document.querySelectorAll('#inc-list .big-check-btn.on').length === 2;
+  const excOn = document.querySelectorAll('#exc-list .check-row.on').length > 0;
+  const ageOK = _emtAge && _emtAge !== '71+';
+  const rhythmOK = _emtRhythm === 'Vf';
+  const banner = document.getElementById('emt-banner');
+  const btn = document.getElementById('emt-submit');
+  if (excOn) {
+    banner.style.display = 'flex'; banner.className = 'alert alert-red';
+    banner.innerHTML = '<div class="alert-icon">🚫</div><div><div class="alert-title">存在排除條件</div><div class="alert-sub">建議常規 CPR 處置，不啟動 ECPR</div></div>';
+    btn.disabled = true;
+  } else if (!_emtAge || _emtAge === '71+') { banner.style.display = 'none'; btn.disabled = true; }
+  else if (!rhythmOK && _emtRhythm) {
+    banner.style.display = 'flex'; banner.className = 'alert alert-red';
+    banner.innerHTML = '<div class="alert-icon">🚫</div><div><div class="alert-title">不符合啟動條件</div><div class="alert-sub">AED 無建議電擊心律，不符合 ECPR 納入條件</div></div>';
+    btn.disabled = true;
+  } else if (ageOK && rhythmOK && incOK) {
+    banner.style.display = 'flex'; banner.className = 'alert alert-green';
+    banner.innerHTML = '<div class="alert-icon">✅</div><div><div class="alert-title">符合 ECPR 啟動條件</div><div class="alert-sub">可送出院前通報</div></div>';
+    btn.disabled = false;
+  } else { banner.style.display = 'none'; btn.disabled = true; }
+}
+
+function submitEMT() {
+  const now = new Date();
+  const id = window._pendingCaseId || ('ECPR-' + now.toISOString().slice(0,10).replace(/-/g,'') + '-' + String(Math.floor(Math.random()*900)+100));
+  window._pendingCaseId = null;
+  const incBtns = document.querySelectorAll('#inc-list .big-check-btn.on');
+  const witnessed = [...incBtns].some(b => b.dataset.key === 'witnessed');
+  const cprOngoing = [...incBtns].some(b => b.dataset.key === 'cpr');
+  S.case = { id, age: _emtAge || '不明', rhythm: _emtRhythm === 'Vf' ? 'Vf/pVT（有建議電擊）' : (_emtRhythm || '不明'), eta: _emtETA || '不明', loc: '—', witnessed, cprOngoing, createdAt: now.toISOString(), status: 'active', responses: { np: null, cvs: null, or: null, perf: null }, cancelledAt: null, launchedAt: null };
+  saveCase();
+  document.getElementById('emt-summary').innerHTML = makePills([['案件 ID', id],['患者年齡', S.case.age + ' 歲'],['AED 電擊', S.case.rhythm],['預計到院', S.case.eta],['通報時間', fmtTime(now)]]);
+  showPage('emt-sent');
+  startTimer('emt-timer', now);
+  renderRespList('emt-resp-list');
+  updateNavActive();
+  showToast('📡 院前通報已送出！');
+  S.timers['emt-resp'] = setInterval(() => renderRespList('emt-resp-list'), 3000);
+  startCVSWatch();
+  setTimeout(() => { document.getElementById('emt-reply').style.display = 'flex'; }, 12000);
+}
+
+function loadNotifyPage() {
+  if (!S.role || S.role === 'emt') return;
+  const allActive = getAllCases().filter(x => x.status !== 'cancelled');
+  const selectorEl = document.getElementById('multi-case-selector');
+  const selectorList = document.getElementById('case-selector-list');
+  if (allActive.length > 1 && selectorEl && selectorList) {
+    selectorEl.style.display = 'block';
+    selectorList.innerHTML = allActive.map(cas => {
+      const isActive = S.case && S.case.id === cas.id;
+      return `<div onclick="switchCase('${cas.id}')" style="background:${isActive?'var(--blue-bg)':'var(--bg2)'};border:1px solid ${isActive?'var(--blue)':'var(--border)'};border-radius:10px;padding:11px 13px;margin-bottom:6px;cursor:pointer"><div style="font-size:12px;font-family:'Courier New',monospace;color:var(--muted)">${cas.id}</div><div style="font-size:14px;font-weight:600">${cas.age}歲・${cas.rhythm}</div></div>`;
+    }).join('');
+  } else if (selectorEl) { selectorEl.style.display = 'none'; }
+  if (!S.case) return;
+  const c = S.case;
+  const L1 = document.getElementById('notify-alert-L1');
+  const L2 = document.getElementById('notify-alert-L2');
+  const LC = document.getElementById('notify-alert-cancel');
+  if (c.status === 'cancelled') {
+    if (L1) L1.style.display = 'none'; if (L2) L2.style.display = 'none'; if (LC) LC.style.display = 'flex';
+    const cs = document.getElementById('notify-sub-cancel'); if (cs) cs.textContent = c.cancelNote || '確認不啟動 ECPR';
+  } else if (c.status === 'launched') {
+    if (L1) L1.style.display = 'none'; if (L2) L2.style.display = 'flex'; if (LC) LC.style.display = 'none';
+    const L2s = document.getElementById('notify-sub-L2'); if (L2s) L2s.textContent = '啟動時間：' + fmtTime(new Date(c.launchedAt)) + '　低流量計時已開始';
+  } else {
+    if (L1) L1.style.display = 'flex'; if (L2) L2.style.display = 'none'; if (LC) LC.style.display = 'none';
+    const L1s = document.getElementById('notify-sub-L1'); if (L1s) L1s.textContent = c.age + '歲・' + c.rhythm + '・預計' + (c.eta||'?') + '分鐘到院';
+  }
+  const oncall = JSON.parse(localStorage.getItem('ecpr_oncall') || 'null');
+  const notifyPills = [['案件 ID', c.id],['患者年齡', c.age + ' 歲'],['AED 電擊', c.rhythm],['預計到院', c.eta ? c.eta + ' 分鐘內' : '未填寫'],['通報時間', fmtTime(new Date(c.createdAt))]];
+  if (c.witnessed !== undefined) { notifyPills.push(['目擊倒地', c.witnessed ? '✓ 是' : '—']); notifyPills.push(['持續CPR', c.cprOngoing ? '✓ 是' : '—']); }
+  const allUsers = getUsers();
+  const cvsUser = allUsers.find(u => u.role === 'cvs');
+  const npUser = allUsers.find(u => u.role === 'np');
+  const fmtContact = u => { if (!u) return '未設定'; let s = u.name; if (u.mvp) s += '　📟 MVP:' + u.mvp; if (u.ext) s += '　☎️ ' + u.ext; if (u.phone) s += '　📱 ' + u.phone; return s; };
+  if (cvsUser) notifyPills.push(['今日CVS', fmtContact(cvsUser)]);
+  if (npUser) notifyPills.push(['急診專師', fmtContact(npUser)]);
+  if (oncall && oncall.cvsName) notifyPills.push(['今日CVS(班)', oncall.cvsName]);
+  document.getElementById('notify-case-info').innerHTML = makePills(notifyPills);
+  S._cvsContact = oncall?.cvsPhone || cvsUser?.mvp || cvsUser?.phone || '';
+  S._cvsDisplay = oncall?.cvsName || (cvsUser ? cvsUser.name : '');
+  const timerLabelEl = document.getElementById('notify-timer-label');
+  const notifyTimerEl = document.getElementById('notify-timer');
+  const cannulaDone = !!(c.milestones?.cannula);
+  const transferDone = !!(c.milestones?.transfer);
+  if (c.status === 'launched' && cannulaDone) {
+    // 導管完成：低流量時間凍結
+    if (S.timers['notify-timer']) { clearInterval(S.timers['notify-timer']); delete S.timers['notify-timer']; }
+    const lowFlowSecs = Math.floor((new Date(c.milestones.cannula) - new Date(c.launchedAt)) / 1000);
+    const mm = String(Math.floor(lowFlowSecs/60)).padStart(2,'0');
+    const ss = String(lowFlowSecs%60).padStart(2,'0');
+    if (notifyTimerEl) { notifyTimerEl.textContent = mm+':'+ss; notifyTimerEl.style.color = 'var(--teal)'; }
+    if (timerLabelEl) timerLabelEl.textContent = transferDone ? '✅ ECPR 流程完成' : '✅ 低流量完成・流程進行中';
+  } else {
+    if (timerLabelEl) timerLabelEl.textContent = c.status === 'launched' ? '// 低流量時間（目標 < 60 分鐘）' : '// 通報後經過時間';
+    const timerStart = (c.status === 'launched' && c.launchedAt) ? new Date(c.launchedAt) : new Date(c.createdAt);
+    startTimer('notify-timer', timerStart);
+    if (c.status === 'launched' && notifyTimerEl) notifyTimerEl.style.color = 'var(--red)';
+  }
+  const tasks = (S.role === 'cvs' && c.status !== 'launched') ? (TASKS[S.role] || []) : [];
+  const cl = document.getElementById('notify-checklist');
+  const clCard = document.getElementById('notify-checklist-card');
+  if (clCard) clCard.style.display = tasks.length > 0 ? 'block' : 'none';
+  cl.innerHTML = tasks.map(t => `<div class="check-row" onclick="toggle(this,'task')"><div class="check-box">✓</div><div class="check-text">${t}</div></div>`).join('');
+  const etaCard = document.getElementById('cvs-eta-card');
+  if (etaCard) etaCard.style.display = (S.role === 'cvs' && c.status !== 'launched' && c.status !== 'cancelled') ? 'block' : 'none';
+  const btn = document.getElementById('notify-confirm-btn');
+  const myResp = c.responses[S.role];
+  const cvsBlock = document.getElementById('cvs-response-block');
+  const nonCvsBlock = document.getElementById('non-cvs-received');
+  const doneEl = document.getElementById('notify-done');
+  if (cvsBlock) cvsBlock.style.display = 'none';
+  if (nonCvsBlock) nonCvsBlock.style.display = 'none';
+  if (doneEl) doneEl.style.display = 'none';
+  const npRespBlock = document.getElementById('np-response-block'); if (npRespBlock) npRespBlock.style.display = 'none';
+  if (c.status !== 'launched' && c.status !== 'cancelled') {
+    if (S.role === 'cvs') {
+      // CVS：顯示回復區塊，回復後改為已確認
+      if (cvsBlock) cvsBlock.style.display = 'block';
+      if (myResp) { if (cvsBlock) cvsBlock.style.display = 'none'; if (doneEl) { doneEl.style.display = 'flex'; document.getElementById('notify-done-title').textContent = '✓ 已回報到位時間　' + fmtTime(new Date(myResp.at)); document.getElementById('notify-done-sub').textContent = myResp.eta ? '預計 ' + myResp.eta + ' 分鐘內到位' : '已確認收到'; } }
+    } else if (S.role === 'np' || S.role === 'admin') {
+      // NP/醫師：顯示確認收到按鈕
+      const npBlock = document.getElementById('np-response-block');
+      const npDone = document.getElementById('np-confirm-done');
+      const npBtn = document.getElementById('np-confirm-btn');
+      const npTime = document.getElementById('np-confirm-time');
+      if (npBlock) npBlock.style.display = 'block';
+      if (myResp) {
+        if (npBtn) npBtn.style.display = 'none';
+        if (npDone) npDone.style.display = 'flex';
+        if (npTime) npTime.textContent = '✅ 已確認　' + fmtTime(new Date(myResp.at));
+      } else {
+        if (npBtn) npBtn.style.display = 'block';
+        if (npDone) npDone.style.display = 'none';
+      }
+    } else if (S.role === 'or' || S.role === 'perf') {
+      // OR/體循：只顯示「已收到通報」，等正式啟動
+      if (nonCvsBlock) nonCvsBlock.style.display = 'block';
+    }
+  }
+  renderRespList('notify-resp-list');
+  const sdmBlock = document.getElementById('sdm-entry-block');
+  const sdmSub = document.getElementById('sdm-entry-sub');
+  if (sdmBlock) {
+    const showSdm = (S.role === 'np' || S.role === 'cvs') && c.status !== 'launched' && c.status !== 'cancelled';
+    sdmBlock.style.display = showSdm ? 'block' : 'none';
+    if (sdmSub) { if (c.npAssess) { const a = c.npAssess; const parts = []; if (a.lactate) parts.push('Lac ' + a.lactate); if (a.ph) parts.push('pH ' + a.ph); sdmSub.textContent = '✅ 已完成' + (parts.length ? '・' + parts.join('・') : '') + '　點入可更新'; sdmSub.style.color = 'var(--teal)'; } else { sdmSub.textContent = '可逆原因評估・Lac/pH 三區間・家屬溝通'; sdmSub.style.color = 'var(--muted)'; } }
+  }
+  const launchEntry = document.getElementById('launch-entry');
+  if (launchEntry) { const canLaunch = (S.role === 'np' || S.role === 'admin'); const showLaunch = canLaunch && (c.status === 'active' || c.status === 'approved' || c.status === 'arrived') && !c.launchedAt && c.status !== 'launched' && c.status !== 'cancelled'; launchEntry.style.display = showLaunch ? 'block' : 'none';
+    const leSub = document.getElementById('launch-entry-sub');
+    if (leSub && showLaunch) {
+      const npDone = !!c.npAssess; const cvsDone = !!c.cvsAssess?.approved;
+      const parts = [];
+      if (npDone) parts.push('✅ NP評估完成');  else parts.push('⏳ NP評估未完成');
+      if (cvsDone) parts.push('✅ CVS確認完成'); else parts.push('⏳ CVS未確認');
+      leSub.textContent = parts.join('　');
+    } }
+  const launchBlock = document.getElementById('launch-notify-block');
+  if (launchBlock) {
+    const isLaunched = c.status === 'launched' && c.launchedAt;
+    launchBlock.style.display = isLaunched ? 'block' : 'none';
+    if (isLaunched && S.role !== 'emt') {
+      const timeEl = document.getElementById('launch-notify-time'); if (timeEl) timeEl.textContent = '啟動時間：' + fmtTime(new Date(c.launchedAt));
+      const arrived = c.arrivals && c.arrivals[S.role];
+      const ab = document.getElementById('arrive-confirm-btn'); const ad = document.getElementById('arrive-done');
+      if (arrived) { if (ab) ab.style.display = 'none'; if (ad) { ad.style.display = 'block'; ad.textContent = '✓ 已確認就位 ' + fmtTime(new Date(arrived)); } }
+      else { if (ab) ab.style.display = 'block'; if (ad) ad.style.display = 'none'; }
+    }
+  }
+  // 進入通知頁時即時檢查 CVS 是否逾時，確保 banner 立刻顯示
+  if (S.case && S.case.status === 'active' && !S.case.responses?.cvs) {
+    checkCVSResponse();
+    if (!cvsWatchTimer) startCVSWatch();
+  } else {
+    clearCVSBanner();
+  }
+}
+
+function pickETA(btn) {
+  document.querySelectorAll('.eta-btn').forEach(b => { b.style.background = ''; b.style.color = ''; b.style.borderColor = ''; });
+  btn.style.background = 'var(--teal)'; btn.style.color = '#fff'; btn.style.borderColor = 'var(--teal)';
+  S.selectedETA = btn.dataset.min;
+  document.getElementById('notify-confirm-btn').disabled = false;
+}
+
+function confirmNPReceived() {
+  if (!S.case || !S.role) return;
+  S.case.responses[S.role] = { at: new Date().toISOString(), eta: null };
+  saveCase();
+  const npBtn = document.getElementById('np-confirm-btn'); if (npBtn) npBtn.style.display = 'none';
+  const npDone = document.getElementById('np-confirm-done'); if (npDone) npDone.style.display = 'flex';
+  const npTime = document.getElementById('np-confirm-time'); if (npTime) npTime.textContent = '✅ 已確認　' + fmtTime(new Date());
+  renderRespList('notify-resp-list'); renderRespList('emt-resp-list'); updateTrackPage(); updateNavActive();
+  showToast('✅ 已確認收到院前通報！');
+}
+
+function confirmRole() {
+  if (!S.case || !S.role) return;
+  const eta = S.selectedETA || null;
+  S.case.responses[S.role] = { at: new Date().toISOString(), eta };
+  saveCase();
+  const btn = document.getElementById('notify-confirm-btn'); btn.style.display = 'none';
+  const cantBtn = document.querySelector('[onclick="cantCome()"]'); if (cantBtn) cantBtn.style.display = 'none';
+  const doneEl = document.getElementById('notify-done'); doneEl.style.display = 'flex';
+  document.getElementById('notify-done-title').textContent = '已確認！' + fmtTime(new Date());
+  document.getElementById('notify-done-sub').textContent = eta ? '預計 ' + eta + ' 分鐘內到位' : '已確認收到通知';
+  renderRespList('notify-resp-list'); renderRespList('emt-resp-list'); updateTrackPage(); updateNavActive(); showToast('✅ 已回應！');
+}
+
+function cantCome() {
+  if (!S.case || !S.role) return;
+  S.case.responses[S.role] = { at: new Date().toISOString(), eta: null, cantCome: true };
+  saveCase(); renderRespList('notify-resp-list'); showToast('📞 已通知，請由專師直接聯繫');
+  const cantBtn = document.querySelector('[onclick="cantCome()"]'); if (cantBtn) cantBtn.style.display = 'none';
+}
+
+const TRACK_NODES = [
+  { key: 'created',  label: 'EMT\n通報',   field: c => c.createdAt },
+  { key: 'cvsResp',  label: 'CVS\n回應',   field: c => c.responses?.cvs?.at },
+  { key: 'sdm',      label: 'Quick\nSDM',  field: c => c.npAssess?.at },
+  { key: 'launched', label: 'ECPR\n啟動',  field: c => c.launchedAt },
+  { key: 'cannula',  label: '導管\n放置',   field: c => c.milestones?.cannula },
+  { key: 'xray',     label: 'X光\n確認',   field: c => c.milestones?.xray },
+  { key: 'transfer', label: '轉入\nICU',   field: c => c.milestones?.transfer },
+];
+
+function updateTrackPage() {
+  const cases = getAllCases();
+  const c = S.case;
+  if (!cases.length) {
+    show('track-empty'); hide('track-latest'); hide('tr-cancel');
+    const lbl = document.getElementById('track-list-label'); if (lbl) lbl.style.display = 'none';
+    document.getElementById('track-case-list').innerHTML = ''; return;
+  }
+  hide('track-empty'); updateNavActive();
+  if (c) {
+    show('track-latest');
+    document.getElementById('tl-case-id').textContent = c.id;
+    document.getElementById('tl-patient').textContent = (c.age||'?') + '歲・' + (c.rhythm||'?') + '・' + fmtTime(new Date(c.createdAt));
+    const statusMap = { active:'🔴 進行中', arrived:'🟡 患者到院', approved:'🟢 CVS已確認', launched:'🚨 ECPR已啟動！', cancelled:'🚫 已取消' };
+    const statusEl = document.getElementById('tl-status-text');
+    statusEl.textContent = statusMap[c.status] || '進行中';
+    statusEl.style.color = c.status==='launched'?'var(--red)':c.status==='cancelled'?'var(--muted)':c.status==='approved'?'var(--teal)':'var(--text)';
+    const timerLabel = document.getElementById('tl-timer-label'); if (timerLabel) timerLabel.textContent = c.status === 'launched' ? '低流量時間' : '通報後';
+    const te = document.getElementById('tl-timer');
+    const cannulaDone2 = !!(c.milestones?.cannula);
+    const transferDone2 = !!(c.milestones?.transfer);
+    if (cannulaDone2 && c.status === 'launched') {
+      // 導管完成：低流量時間凍結
+      if (S.timers['tl-timer']) { clearInterval(S.timers['tl-timer']); delete S.timers['tl-timer']; }
+      if (te) {
+        const lowFlowSecs = Math.floor((new Date(c.milestones.cannula) - new Date(c.launchedAt)) / 1000);
+        const m = String(Math.floor(lowFlowSecs/60)).padStart(2,'0');
+        const s = String(lowFlowSecs%60).padStart(2,'0');
+        te.textContent = m+':'+s;
+        te.style.color = 'var(--teal)';
+      }
+      if (timerLabel) timerLabel.textContent = transferDone2 ? '✅ ECPR 流程完成' : '✅ 低流量完成・流程進行中';
+    } else {
+      startTimer('tl-timer', c.status === 'launched' ? new Date(c.launchedAt) : new Date(c.createdAt));
+      if (te && c.status === 'launched') te.style.color = 'var(--red)';
+    }
+    renderProgressNodes(c);
+    hide('tr-cancel');
+    const assessEntry = document.getElementById('tr-assess-entry');
+    const npBtn = document.getElementById('tr-np-assess-btn'); const cvsBtn = document.getElementById('tr-cvs-assess-btn');
+    if (assessEntry) { const showAssess = c.status !== 'launched' && c.status !== 'cancelled'; const isNP = S.role === 'np'; const isCVS = S.role === 'cvs'; assessEntry.style.display = (showAssess && (isNP||isCVS)) ? 'block' : 'none'; if (npBtn) npBtn.style.display = isNP ? 'block' : 'none'; if (cvsBtn) cvsBtn.style.display = isCVS ? 'block' : 'none'; }
+    const tlEntry = document.getElementById('tr-launch-entry'); if (tlEntry) { const canL = S.role==='np'||S.role==='admin'; tlEntry.style.display = (canL && (c.status==='active'||c.status==='approved'||c.status==='arrived') && !c.launchedAt) ? 'block' : 'none'; }
+    const msBlock = document.getElementById('tr-milestones');
+    if (msBlock) {
+      const showMs = c.status === 'launched';
+      const canCheck = S.role === 'np' || S.role === 'nurse' || S.role === 'admin';
+      msBlock.style.display = showMs ? 'block' : 'none';
+      // 控制手動勾選框的可操作性
+      ['team','cannula','xray','transfer'].forEach(k => {
+        const row = document.getElementById('ms-'+k);
+        if (row) {
+          if (canCheck) {
+            row.style.opacity = '1';
+            row.style.pointerEvents = 'auto';
+            row.style.cursor = 'pointer';
+          } else {
+            row.style.opacity = '0.6';
+            row.style.pointerEvents = 'none';
+            row.style.cursor = 'not-allowed';
+          }
+        }
+      });
+      // 顯示/隱藏「專師可勾選」提示
+      const msHint = document.getElementById('ms-role-hint');
+      if (msHint) msHint.style.display = canCheck ? 'none' : 'flex';
+      if (showMs) {
+        // 自動①：啟動時間
+        const lte = document.getElementById('ms-launch-time'); if (lte && c.launchedAt) lte.textContent = fmtTime(new Date(c.launchedAt));
+        // 自動②：患者到院（從 npAssess.at 取得）
+        const arrivedTime = c.npAssess?.at || null;
+        const arrivedCard = document.getElementById('ms-arrived-card');
+        const arrivedIcon = document.getElementById('ms-arrived-icon');
+        const arrivedTimeEl = document.getElementById('ms-arrived-time');
+        if (arrivedCard) {
+          if (arrivedTime) {
+            arrivedCard.style.background = 'rgba(56,189,148,.12)';
+            arrivedCard.style.borderColor = 'rgba(56,189,148,.4)';
+            if (arrivedIcon) { arrivedIcon.style.background = 'var(--teal)'; arrivedIcon.style.color = '#fff'; arrivedIcon.textContent = '✓'; }
+            if (arrivedTimeEl) arrivedTimeEl.textContent = fmtTime(new Date(arrivedTime));
+          } else {
+            arrivedCard.style.background = 'rgba(56,189,148,.06)';
+            arrivedCard.style.borderColor = 'rgba(56,189,148,.2)';
+            if (arrivedIcon) { arrivedIcon.style.background = 'var(--border2)'; arrivedIcon.style.color = 'var(--muted)'; arrivedIcon.textContent = '○'; }
+            if (arrivedTimeEl) arrivedTimeEl.textContent = '等待到院...';
+          }
+        }
+        // 手動4項：勾選框視覺同步
+        if (c.milestones) {
+          ['team','cannula','xray','transfer'].forEach(k => {
+            const row = document.getElementById('ms-'+k);
+            const checkBox = document.getElementById('ms-check-'+k);
+            const timeEl = document.getElementById('ms-'+k+'-time');
+            const badge = document.getElementById('ms-badge-'+k);
+            const done = !!c.milestones[k];
+            if (row) { if (done) row.classList.add('on'); else row.classList.remove('on'); }
+            if (checkBox) {
+              checkBox.style.background = done ? 'var(--teal)' : 'var(--bg2)';
+              checkBox.style.borderColor = done ? 'var(--teal)' : 'var(--border2)';
+              checkBox.style.color = done ? '#fff' : 'transparent';
+            }
+            if (timeEl) timeEl.textContent = done ? fmtTime(new Date(c.milestones[k])) : '點選打卡記錄時間';
+            if (badge) {
+              badge.textContent = done ? '✅ 完成' : '待完成';
+              badge.style.color = done ? 'var(--teal)' : 'var(--muted)';
+              badge.style.background = done ? 'rgba(56,189,148,.12)' : 'var(--bg3)';
+              badge.style.borderColor = done ? 'rgba(56,189,148,.4)' : 'var(--border)';
+            }
+          });
+        }
+        updateMsStepBar(); updateMsSummary();
+      }
+    }
+  } else { hide('track-latest'); hide('tr-cancel'); const tle = document.getElementById('tr-launch-entry'); if (tle) tle.style.display = 'none'; }
+  const lbl = document.getElementById('track-list-label'); if (lbl) lbl.style.display = cases.length ? '' : 'none';
+  const listEl = document.getElementById('track-case-list');
+  listEl.innerHTML = cases.slice().reverse().map(cas => {
+    const statusColor = {active:'var(--amber)',arrived:'var(--blue)',approved:'var(--teal)',launched:'var(--teal)',cancelled:'var(--muted)'}[cas.status]||'var(--muted)';
+    const statusText = {active:'進行中',arrived:'到院評估',approved:'CVS確認',launched:'已啟動',cancelled:'已取消'}[cas.status]||cas.status;
+    return `<div onclick="openCaseDetail('${cas.id}')" style="background:var(--bg1);border:1px solid var(--border);border-radius:12px;padding:13px 14px;margin-bottom:8px;cursor:pointer;border-left:3px solid ${statusColor}"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><span style="font-size:11px;color:var(--muted);font-family:'Courier New',monospace">${cas.id}</span><span style="font-size:11px;font-weight:700;color:${statusColor}">${statusText}</span></div><div style="font-size:14px;font-weight:600;margin-bottom:3px">${cas.age}歲・${cas.rhythm}</div><div style="font-size:12px;color:var(--muted)">通報 ${fmtTime(new Date(cas.createdAt))}${cas.launchedAt?'・啟動 '+fmtTime(new Date(cas.launchedAt)):''}</div></div>`;
+  }).join('');
+}
+
+function renderProgressNodes(c) {
+  const nodesEl = document.getElementById('tl-nodes'); const fillEl = document.getElementById('tl-fill');
+  if (!nodesEl || !fillEl) return;
+  const nodeStates = TRACK_NODES.map(n => !!n.field(c));
+  const doneCount = nodeStates.filter(Boolean).length;
+  fillEl.style.width = Math.max(0, TRACK_NODES.length > 1 ? ((doneCount-1)/(TRACK_NODES.length-1))*100 : 0) + '%';
+  nodesEl.innerHTML = TRACK_NODES.map((n,i) => {
+    const done = nodeStates[i]; const isActive = !done && (i===0||nodeStates[i-1]);
+    const dotColor = done?'var(--blue)':isActive?'var(--amber)':'var(--border2)';
+    const labelColor = done?'var(--text)':isActive?'var(--amber)':'var(--muted)';
+    const val = n.field(c); const timeStr = val ? fmtTime(new Date(val)) : '';
+    return `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1"><div style="width:22px;height:22px;border-radius:50%;background:${done?dotColor:'var(--bg1)'};border:2px solid ${dotColor};display:flex;align-items:center;justify-content:center;${isActive?'box-shadow:0 0 0 4px rgba(210,153,34,.2)':''}"> ${done?'<span style="font-size:10px;color:#fff">✓</span>':''}</div><div style="font-size:9px;color:${labelColor};text-align:center;white-space:pre-line;line-height:1.3">${n.label}</div>${timeStr?`<div style="font-size:8px;color:var(--muted);font-family:'Courier New',monospace">${timeStr}</div>`:''}</div>`;
+  }).join('');
+}
+
+function openCaseDetail(caseId) {
+  const allCases = getAllCases(); const c = allCases.find(x => x.id === caseId) || S.case;
+  if (!c) return;
+  document.getElementById('detail-title').textContent = '案件詳情';
+  document.getElementById('detail-id').textContent = c.id;
+  const detailBar = document.getElementById('detail-progress-bar');
+  if (detailBar) {
+    const nodes = [{done:!!c.createdAt,label:'EMT\n通報',time:c.createdAt},{done:!!c.responses?.cvs?.at,label:'CVS\n回應',time:c.responses?.cvs?.at},{done:!!c.npAssess?.at,label:'Quick\nSDM',time:c.npAssess?.at},{done:!!c.launchedAt,label:'ECPR\n啟動',time:c.launchedAt},{done:!!c.milestones?.cannula,label:'導管\n放置',time:c.milestones?.cannula},{done:!!c.milestones?.transfer,label:'ICU/\nOR',time:c.milestones?.transfer}];
+    const doneN = nodes.filter(n=>n.done).length; const pct = nodes.length>1?((doneN-1)/(nodes.length-1))*100:0;
+    const sc = {active:'var(--amber)',arrived:'var(--blue)',approved:'var(--teal)',launched:'var(--red)',cancelled:'var(--muted)'}[c.status]||'var(--muted)';
+    detailBar.innerHTML = `<div style="position:relative;padding-bottom:36px"><div style="position:absolute;top:11px;left:12px;right:12px;height:2px;background:var(--border2);border-radius:1px"></div><div style="position:absolute;top:11px;left:12px;height:2px;background:${sc};border-radius:1px;width:${Math.max(0,pct)}%"></div><div style="display:flex;justify-content:space-between;position:relative;z-index:1">${nodes.map(n=>`<div style="display:flex;flex-direction:column;align-items:center;gap:3px;flex:1"><div style="width:22px;height:22px;border-radius:50%;background:${n.done?sc:'var(--bg1)'};border:2px solid ${n.done?sc:'var(--border2)'};display:flex;align-items:center;justify-content:center">${n.done?'<span style="font-size:10px;color:#fff">✓</span>':''}</div><div style="font-size:9px;color:${n.done?'var(--text)':'var(--muted)'};text-align:center;white-space:pre-line;line-height:1.2">${n.label}</div>${n.done&&n.time?`<div style="font-size:8px;color:var(--muted);font-family:'Courier New',monospace">${fmtTime(new Date(n.time))}</div>`:''}</div>`).join('')}</div></div>`;
+  }
+  document.getElementById('detail-patient').innerHTML = makePills([['年齡',c.age+' 歲'],['初始心律',c.rhythm],['狀態',({active:'進行中',arrived:'到院評估',approved:'CVS確認',launched:'ECPR已啟動',cancelled:'已取消'}[c.status]||c.status)+(c.status==='cancelled'&&c.cancelNote?'（'+c.cancelNote+'）':'')]]);
+  const events = [];
+  if (c.createdAt) events.push({time:c.createdAt,label:'📡 EMT 院前通報送出'});
+  if (c.responses?.cvs?.at) events.push({time:c.responses.cvs.at,label:'🫀 CVS 確認'+(c.responses.cvs.eta?'（預計 '+c.responses.cvs.eta+' 分鐘）':'')});
+  if (c.npAssess?.at) events.push({time:c.npAssess.at,label:'📋 NP Quick SDM 完成'});
+  if (c.launchedAt) events.push({time:c.launchedAt,label:'🚨 ECPR 正式啟動'});
+  if (c.cancelledAt) events.push({time:c.cancelledAt,label:'🚫 確認不啟動'});
+  events.sort((a,b)=>new Date(a.time)-new Date(b.time));
+  const tlEl = document.getElementById('detail-timeline');
+  tlEl.style.cssText = 'position:relative;padding-left:20px';
+  tlEl.innerHTML = `<div style="position:absolute;left:6px;top:6px;bottom:6px;width:2px;background:var(--border2);border-radius:1px"></div>${events.map((ev,i)=>{const isLast=i===events.length-1;const elapsed=i>0?Math.round((new Date(ev.time)-new Date(events[0].time))/60000):0;return `<div style="position:relative;margin-bottom:${isLast?0:14}px;padding-left:16px"><div style="position:absolute;left:-7px;top:4px;width:12px;height:12px;border-radius:50%;background:${isLast?'var(--teal)':'var(--blue)'};border:2px solid var(--bg1)"></div><div style="font-size:13px;font-weight:600">${ev.label}</div><div style="font-size:11px;color:var(--muted);font-family:'Courier New',monospace;margin-top:2px">${fmtTime(new Date(ev.time))}${elapsed>0?' ＋'+elapsed+'分鐘':''}</div></div>`;}).join('')}`;
+  renderRespList('detail-resp');
+  const npCard = document.getElementById('detail-np-card'); const npEl = document.getElementById('detail-np');
+  if (c.npAssess && npCard && npEl) { npCard.style.display=''; npEl.innerHTML=makePills([['Lactate',c.npAssess.lactate?c.npAssess.lactate+' mmol/L':'未填寫'],['pH',c.npAssess.ph||'未填寫'],['推測原因',c.npAssess.causeNote||'未填寫'],['SDM 說明',c.npAssess.sdmNote||'未填寫']]); } else if (npCard) npCard.style.display='none';
+  const cvsCard = document.getElementById('detail-cvs-card'); const cvsEl = document.getElementById('detail-cvs');
+  if (c.cvsAssess && cvsCard && cvsEl) { cvsCard.style.display=''; cvsEl.innerHTML=makePills([['評估時間',fmtTime(new Date(c.cvsAssess.at))],['血管評估',c.cvsAssess.vesselNote||'未填寫'],['最終決定',c.cvsAssess.approved?'✅ 同意啟動':'❌ 不啟動']]); } else if (cvsCard) cvsCard.style.display='none';
+  showPage('case-detail');
+}
+
+function getAllCases() { return JSON.parse(localStorage.getItem('ecpr_all_cases')||'[]'); }
+
+const ROLE_META = {
+  np:   { name:'NP／急診醫師', icon:'👨‍⚕️', color:'var(--teal)' },
+  cvs:  { name:'CVS',          icon:'🫀',   color:'var(--amber)' },
+  or:   { name:'OR Leader',    icon:'🏥',   color:'var(--red)' },
+  perf: { name:'體循技師',     icon:'⚙️',   color:'var(--purple)' },
+};
+
+function renderRespList(elId) {
+  const el = document.getElementById(elId); if (!el || !S.case) return;
+  const c = S.case; const elapsed = (Date.now() - new Date(c.createdAt)) / 1000;
+  el.innerHTML = Object.entries(ROLE_META).map(([role, meta]) => {
+    const resp = c.responses[role]; let badgeClass='badge-wait',badgeText='等待中',statusText='尚未回應',extraHtml='';
+    if (resp) { if (resp.cantCome) { badgeClass='badge-warn';badgeText='無法到位';statusText=fmtTime(new Date(resp.at)); } else { badgeClass='badge-ok';badgeText='✓ 已確認';statusText=(resp.eta?'預計 '+resp.eta+' 分鐘 · ':'')+fmtTime(new Date(resp.at)); } }
+    else { if (elapsed>=CVS_ALERT_SEC&&role==='cvs'){badgeClass='badge-warn';badgeText='4分鐘未回應!';} else if (elapsed>=CVS_WARN_SEC&&role==='cvs'){badgeClass='badge-amber';badgeText='提醒中';} }
+    return `<div class="resp-row" style="flex-wrap:wrap"><div class="resp-avatar" style="background:${meta.color}22">${meta.icon}</div><div style="flex:1;min-width:0"><div class="resp-name">${meta.name}</div><div class="resp-status">${statusText}</div>${extraHtml}</div><span class="resp-badge ${badgeClass}">${badgeText}</span></div>`;
+  }).join('');
+}
+
+function makePills(pairs) { return pairs.map(([k,v])=>`<div class="pill"><span class="pill-label">${k}</span><span class="pill-val">${v}</span></div>`).join(''); }
+
+function startTimer(elId, startTime) {
+  if (S.timers[elId]) clearInterval(S.timers[elId]);
+  const update = () => { const el=document.getElementById(elId); if(!el)return; const secs=Math.floor((Date.now()-startTime)/1000); const m=String(Math.floor(secs/60)).padStart(2,'0'); const s=String(secs%60).padStart(2,'0'); el.textContent=m+':'+s; const mins=secs/60; el.className='timer-num'+(mins>=50?' danger':mins>=30?' warn':''); };
+  update(); S.timers[elId] = setInterval(update, 1000);
+}
+
+function fmtTime(d) { return d.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+function show(id) { const e=document.getElementById(id); if(e)e.style.display=''; }
+function hide(id) { const e=document.getElementById(id); if(e)e.style.display='none'; }
+
+function saveCase(caseObj) {
+  const c = caseObj || S.case; if (!c) return;
+  if (!caseObj || caseObj.id===(S.case&&S.case.id)) { S.case=c; localStorage.setItem('ecpr_case',JSON.stringify(c)); }
+  let all=getAllCases(); const idx=all.findIndex(x=>x.id===c.id);
+  if(idx>=0)all[idx]=c; else all.push(c);
+  localStorage.setItem('ecpr_all_cases',JSON.stringify(all)); updateNavActive();
+}
+
+function setActiveCase(caseId) { const all=getAllCases(); const c=all.find(x=>x.id===caseId); if(!c)return; S.case=c; localStorage.setItem('ecpr_case',JSON.stringify(c)); }
+function showToast(msg) { const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2800); }
+
+let _confirmCb=null;
+function showConfirm(icon,title,msg,okLabel,cb){
+  const m=document.getElementById('confirm-modal');
+  document.getElementById('cm-icon').textContent=icon;
+  document.getElementById('cm-title').textContent=title;
+  document.getElementById('cm-msg').textContent=msg;
+  document.getElementById('cm-ok').textContent=okLabel;
+  _confirmCb=cb; m.style.display='flex';
+}
+function confirmModal(ok){ 
+  document.getElementById('confirm-modal').style.display='none';
+  if(ok&&_confirmCb) _confirmCb();
+  _confirmCb=null;
+}
+
+const CVS_WARN_SEC = 120, CVS_ALERT_SEC = 240;
+let cvsWatchTimer = null;
+
+function startCVSWatch() {
+  if (cvsWatchTimer) clearInterval(cvsWatchTimer);
+  cvsWatchTimer = setInterval(checkCVSResponse, 5000); checkCVSResponse();
+}
+function stopCVSWatch() { if(cvsWatchTimer){clearInterval(cvsWatchTimer);cvsWatchTimer=null;} }
+function checkCVSResponse() {
+  const c=S.case; if(!c||c.status!=='active'){stopCVSWatch();return;} if(c.responses.cvs){stopCVSWatch();clearCVSBanner();return;}
+  const elapsed=(Date.now()-new Date(c.createdAt))/1000;
+  if(elapsed>=CVS_ALERT_SEC){showCVSBanner('critical',elapsed);if(!c._cvs2ndSent){c._cvs2ndSent=true;saveCase();showToast('🚨 緊急！CVS已4分鐘未回應');}}
+  else if(elapsed>=CVS_WARN_SEC){showCVSBanner('warn',elapsed);if(!c._cvs1stRemind){c._cvs1stRemind=true;saveCase();showToast('⚠️ 第二封CVS提醒已發出');}}
+}
+function showCVSBanner(level, elapsed) {
+  const b = document.getElementById('cvs-warn-banner');
+  if (!b) return;
+  // 取今日CVS資料
+  const oncall = JSON.parse(localStorage.getItem('ecpr_oncall') || 'null');
+  const allUsers = getUsers();
+  const cvsUser = allUsers.find(u => u.role === 'cvs');
+  const cvsName = oncall?.cvsName || cvsUser?.name || 'CVS';
+  const cvsMvp  = oncall?.cvsPhone || cvsUser?.mvp || '';
+  const cvsPhone = cvsUser?.phone || '';
+  const mvpLine  = cvsMvp  ? `<div style="font-size:13px;font-family:'Courier New',monospace;margin-top:6px">📟 MVP：<strong style="color:#fff;letter-spacing:.05em">${cvsMvp}</strong></div>` : '';
+  const phoneLine= cvsPhone? `<div style="font-size:12px;color:rgba(255,255,255,.7);margin-top:2px">📱 ${cvsPhone}</div>` : '';
+  const elapsedMin = Math.floor(elapsed/60);
+  const elapsedSec = Math.floor(elapsed%60);
+  const elapsedStr = `${elapsedMin}分${String(elapsedSec).padStart(2,'0')}秒`;
+
+  if (level === 'warn') {
+    b.style.display = 'block';
+    b.innerHTML = `
+      <div style="background:rgba(210,153,34,.15);border:2px solid rgba(210,153,34,.5);
+        border-radius:12px;padding:14px 16px;animation:pulse-border 2s infinite">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+          <span style="font-size:22px">⚠️</span>
+          <div style="flex:1">
+            <div style="font-size:14px;font-weight:700;color:var(--amber)">CVS 2分鐘未回應</div>
+            <div style="font-size:11px;color:var(--muted)">已通報 ${elapsedStr}，請確認聯繫</div>
+          </div>
+        </div>
+        <div style="background:rgba(210,153,34,.1);border-radius:8px;padding:10px 12px">
+          <div style="font-size:13px;font-weight:700;color:var(--amber)">${cvsName}</div>
+          ${mvpLine.replace('color:#fff','color:var(--amber)')}
+          ${phoneLine}
+        </div>
+        <button onclick="callCVS()" style="width:100%;margin-top:10px;background:var(--amber);
+          border:none;border-radius:8px;padding:10px;color:#000;font-size:14px;
+          font-weight:700;cursor:pointer;font-family:inherit">
+          📟 呼叫 CVS
+        </button>
+      </div>`;
+  } else if (level === 'critical') {
+    b.style.display = 'block';
+    b.innerHTML = `
+      <div style="background:rgba(248,81,73,.18);border:2px solid rgba(248,81,73,.6);
+        border-radius:12px;padding:14px 16px;animation:pulse-border 1s infinite">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+          <span style="font-size:26px">🚨</span>
+          <div style="flex:1">
+            <div style="font-size:15px;font-weight:700;color:var(--red)">緊急！CVS 4分鐘未回應</div>
+            <div style="font-size:11px;color:var(--muted)">已通報 ${elapsedStr}，請立即聯繫</div>
+          </div>
+        </div>
+        <div style="background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.3);
+          border-radius:8px;padding:10px 12px;margin-bottom:10px">
+          <div style="font-size:14px;font-weight:700;color:var(--red)">${cvsName}</div>
+          ${mvpLine}
+          ${phoneLine}
+        </div>
+        <button onclick="callCVS()" style="width:100%;background:var(--red);
+          border:none;border-radius:8px;padding:12px;color:#fff;font-size:15px;
+          font-weight:700;cursor:pointer;font-family:inherit;letter-spacing:.03em">
+          🚨 立即呼叫 CVS
+        </button>
+      </div>`;
+  }
+  updateTrackPage();
+}
+
+function clearCVSBanner() {
+  const b = document.getElementById('cvs-warn-banner');
+  if (b) { b.style.display = 'none'; b.innerHTML = ''; }
+}
+
+function callCVS() {
+  const oncall = JSON.parse(localStorage.getItem('ecpr_oncall') || 'null');
+  const allUsers = getUsers();
+  const cvsUser = allUsers.find(u => u.role === 'cvs');
+  const cvsName = oncall?.cvsName || cvsUser?.name || 'CVS';
+  const mvp    = oncall?.cvsPhone || cvsUser?.mvp || '';
+  const phone  = cvsUser?.phone || '';
+  const contact = mvp || phone || S._cvsContact || '';
+  if (!contact) { showToast('請先在人員管理設定CVS聯絡方式'); return; }
+
+  // 顯示聯絡資訊 Modal，手機點擊直接撥號
+  const m = document.getElementById('confirm-modal');
+  document.getElementById('cm-icon').textContent = '📟';
+  document.getElementById('cm-title').textContent = '聯繫 CVS';
+  document.getElementById('cm-msg').innerHTML =
+    `<div style="font-size:16px;font-weight:700;margin-bottom:6px">${cvsName}</div>` +
+    (mvp   ? `<div style="font-size:20px;font-weight:700;font-family:'Courier New',monospace;color:var(--amber);letter-spacing:.1em;margin:8px 0">📟 ${mvp}</div>` : '') +
+    (phone ? `<div style="font-size:15px;color:var(--muted);margin-top:4px">📱 ${phone}</div>` : '') +
+    `<div style="font-size:11px;color:var(--muted);margin-top:10px">手機點擊下方按鈕直接撥號</div>`;
+  document.getElementById('cm-ok').textContent = '📞 撥號';
+  document.getElementById('cm-ok').style.background = 'var(--amber)';
+  _confirmCb = () => {
+    window.location.href = 'tel:' + contact.replace(/[^0-9+]/g, '');
+    document.getElementById('cm-ok').style.background = 'var(--red)';
+  };
+  m.style.display = 'flex';
+}
+
+function updateLactateHint(val) {
+  const el=document.getElementById('lactate-hint'); const v=parseFloat(val);
+  if(isNaN(v)||val===''){el.textContent='';interpretLab();return;}
+  if(v<5){el.style.color='var(--teal)';el.textContent='< 5｜細胞缺氧輕，神經功能預後較佳';}
+  else if(v<=10){el.style.color='var(--amber)';el.textContent='5–10｜中度缺氧，灰色地帶，需綜合評估';}
+  else{el.style.color='var(--red)';el.textContent='> 10｜嚴重缺氧，神經功能預後極差';}
+  interpretLab();
+}
+
+function updatePHHint(val) {
+  const el=document.getElementById('ph-hint'); const v=parseFloat(val);
+  if(isNaN(v)||val===''){el.textContent='';interpretLab();return;}
+  if(v>7.0){el.style.color='var(--teal)';el.textContent='> 7.0｜細胞受損尚可，神經功能有機會恢復';}
+  else if(v>=6.9){el.style.color='var(--amber)';el.textContent='6.9–7.0｜灰色區間，腦功能恢復不確定';}
+  else{el.style.color='var(--red)';el.textContent='< 6.9｜細胞重度受損，神經功能預後極差';}
+  interpretLab();
+}
+
+function interpretLab() {
+  const lactate=parseFloat(document.getElementById('np-lactate')?.value);
+  const ph=parseFloat(document.getElementById('np-ph')?.value);
+  const box=document.getElementById('lab-interpret'); if(!box)return;
+  const hasLac=!isNaN(lactate); const hasPH=!isNaN(ph);
+  if(!hasLac&&!hasPH){box.style.display='none';return;}
+  let lacLevel=0,phLevel=0;
+  if(hasLac){if(lactate>10)lacLevel=2;else if(lactate>=5)lacLevel=1;}
+  if(hasPH){if(ph<6.9)phLevel=2;else if(ph<=7.0)phLevel=1;}
+  const level=Math.max(lacLevel,phLevel);
+  const lacStr=hasLac?`Lactate ${lactate} mmol/L`:''; const phStr=hasPH?`pH ${ph}`:'';
+  const dataStr=[lacStr,phStr].filter(Boolean).join('　');
+  let msg='',bg='',border='',color='';
+  if(level===2){bg='var(--red-bg)';border='rgba(248,81,73,.35)';color='#f87171';const rr=[];if(hasLac&&lactate>10)rr.push('嚴重細胞缺氧（Lactate > 10）');if(hasPH&&ph<6.9)rr.push('重度細胞受損（pH < 6.9）');msg=`🧠 救腦機率極低\n${rr.join('，')}\n\nSDM 建議：向家屬明確說明神經功能恢復機率極差（CPC 3–5 為主）`;}
+  else if(level===1){bg='var(--amber-bg)';border='rgba(210,153,34,.35)';color='#fbbf24';msg=`🧠 灰色地帶（${dataStr}）\n細胞缺氧或受損已達警戒\n\nSDM 建議：誠實告知預後不確定性`;}
+  else{bg='var(--teal-bg)';border='rgba(63,185,80,.35)';color='#4ade80';msg=`🧠 神經功能預後相對較佳（${dataStr}）\n細胞缺氧與受損程度尚在可接受範圍\n\nSDM 建議：說明仍有機會達到 Good Neurological Outcome（CPC 1–2）`;}
+  box.style.cssText=`display:block;background:${bg};border:1px solid ${border};color:${color};border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.7;white-space:pre-line;margin-top:8px`;
+  box.textContent=msg;
+}
+
+let _familyDecision = null;
+function selectFamilyDecision(el, decision) {
+  document.getElementById('family-agree').classList.remove('on'); document.getElementById('family-refuse').classList.remove('on');
+  el.classList.add('on'); _familyDecision=decision;
+  if(decision==='refuse'&&S.case){S.case.npAssess=S.case.npAssess||{};S.case.npAssess.familyDecision='refuse';S.case.npAssess.familyRefuseAt=new Date().toISOString();saveCase();showToast('📝 已記錄家屬不同意，請通知CVS');}
+}
+
+function submitNPAssess() {
+  if(!S.case)return;
+  S.case.npAssess={at:new Date().toISOString(),lactate:document.getElementById('np-lactate')?.value||'',ph:document.getElementById('np-ph')?.value||'',causeNote:document.getElementById('np-cause-note')?.value||'',sdmNote:document.getElementById('np-sdm-note')?.value||'',familyDecision:_familyDecision||'pending'};
+  S.case.status='arrived'; saveCase(); showToast('✅ Quick SDM 存檔完成，通知 CVS'); showPage('track'); updateTrackPage();
+}
+
+function cvsOfficialLaunch() {
+  if(!S.case)return;
+  const hasSdm=!!S.case.npAssess;
+  const subMsg=hasSdm?'Quick SDM 已完成，此操作將通知所有人員就位':'Quick SDM 尚未完成，CVS 仍可決定啟動';
+  showConfirm('🚨','確認正式啟動 ECPR？',subMsg,'立即啟動',()=>{
+    const now=new Date();
+    S.case.cvsAssess={at:now.toISOString(),vesselNote:document.getElementById('cvs-vessel-note')?.value||'',riskNote:document.getElementById('cvs-risk-note')?.value||'',approved:true,sdmCompleted:hasSdm};
+    S.case.status='launched'; S.case.launchedAt=now.toISOString(); saveCase();
+    showToast('🚨 ECPR 正式啟動！所有人員就位！'); showPage('track'); updateTrackPage();
+  });
+}
+
+function toggleCVSDenySection() {
+  const form=document.getElementById('cvs-deny-form'); const btn=document.getElementById('cvs-deny-toggle');
+  if(!form)return; const isOpen=form.style.display!=='none';
+  form.style.display=isOpen?'none':'block'; btn.style.display=isOpen?'block':'none';
+}
+
+function cvsDeny() {
+  const reason=document.getElementById('cvs-deny-reason')?.value; const note=document.getElementById('cvs-deny-note')?.value||'';
+  if(!reason){showToast('請選擇否決原因');return;}
+  const reasonText={vessel:'血管解剖不適合置管',aorta:'主動脈病變',bleed:'出血風險過高',futile:'整體臨床判斷無效醫療',family:'家屬撤回同意',other:'其他原因'}[reason]||reason;
+  if(S.case){S.case.cvsAssess={at:new Date().toISOString(),vesselNote:document.getElementById('cvs-vessel-note')?.value||'',approved:false,denyReason:reasonText,denyNote:note};S.case.status='cancelled';S.case.cancelledAt=new Date().toISOString();S.case.cancelBy='cvs';S.case.cancelNote=`CVS技術否決：${reasonText}${note?'・'+note:''}`;saveCase();}
+  showToast('❌ CVS 技術否決，案件已取消'); showPage('track'); updateTrackPage();
+}
+
+function toggleMilestone(key, el) {
+  if(!S.case)return; const isOn=el.classList.toggle('on'); const now=new Date().toISOString();
+  S.case.milestones=S.case.milestones||{};
+  if(isOn){S.case.milestones[key]=now;}
+  else{delete S.case.milestones[key];}
+  // 更新勾選框視覺
+  const checkBox=document.getElementById('ms-check-'+key);
+  const te=document.getElementById('ms-'+key+'-time');
+  const badge=document.getElementById('ms-badge-'+key);
+  if(checkBox){checkBox.style.background=isOn?'var(--teal)':'var(--bg2)';checkBox.style.borderColor=isOn?'var(--teal)':'var(--border2)';checkBox.style.color=isOn?'#fff':'transparent';}
+  if(te)te.textContent=isOn?fmtTime(new Date(now)):'點選打卡記錄時間';
+  if(badge){badge.textContent=isOn?'✅ 完成':'待完成';badge.style.color=isOn?'var(--teal)':'var(--muted)';badge.style.background=isOn?'rgba(56,189,148,.12)':'var(--bg3)';badge.style.borderColor=isOn?'rgba(56,189,148,.4)':'var(--border)';}
+  saveCase(); renderProgressNodes(S.case); updateMsStepBar(); updateMsSummary();
+  // 勾選導管完成 → 低流量時間凍結；勾選轉入ICU → 顯示流程完成
+  const timerEl=document.getElementById('tl-timer');
+  const timerLabelEl=document.getElementById('tl-timer-label');
+  const notifyTimerEl=document.getElementById('notify-timer');
+  const notifyLabelEl=document.getElementById('notify-timer-label');
+  if(key==='cannula'){
+    if(isOn && S.case.launchedAt){
+      if(S.timers['tl-timer']){clearInterval(S.timers['tl-timer']);delete S.timers['tl-timer'];}
+      if(S.timers['notify-timer']){clearInterval(S.timers['notify-timer']);delete S.timers['notify-timer'];}
+      const lowFlowSecs=Math.floor((new Date(now)-new Date(S.case.launchedAt))/1000);
+      const mm=String(Math.floor(lowFlowSecs/60)).padStart(2,'0');
+      const ss=String(lowFlowSecs%60).padStart(2,'0');
+      const timeStr=mm+':'+ss;
+      if(timerEl){timerEl.textContent=timeStr;timerEl.style.color='var(--teal)';}
+      if(timerLabelEl)timerLabelEl.textContent='✅ 低流量完成・流程進行中';
+      if(notifyTimerEl){notifyTimerEl.textContent=timeStr;notifyTimerEl.style.color='var(--teal)';}
+      if(notifyLabelEl)notifyLabelEl.textContent='✅ 低流量完成・流程進行中';
+    } else {
+      startTimer('tl-timer', new Date(S.case.launchedAt));
+      startTimer('notify-timer', new Date(S.case.launchedAt));
+      if(timerEl)timerEl.style.color='var(--red)';
+      if(notifyTimerEl)notifyTimerEl.style.color='var(--red)';
+      if(timerLabelEl)timerLabelEl.textContent='低流量時間';
+      if(notifyLabelEl)notifyLabelEl.textContent='// 低流量時間（目標 < 60 分鐘）';
+    }
+  }
+  if(key==='transfer'){
+    const cannulaTime=S.case.milestones?.cannula;
+    if(isOn && cannulaTime){
+      if(timerLabelEl)timerLabelEl.textContent='✅ ECPR 流程完成';
+      if(notifyLabelEl)notifyLabelEl.textContent='✅ ECPR 流程完成';
+    } else if(!isOn && cannulaTime){
+      if(timerLabelEl)timerLabelEl.textContent='✅ 低流量完成・流程進行中';
+      if(notifyLabelEl)notifyLabelEl.textContent='✅ 低流量完成・流程進行中';
+    }
+  }
+}
+
+function updateMsStepBar() {
+  const ms=S.case?.milestones||{};
+  ['team','cannula','xray','transfer'].forEach((key,i)=>{
+    const dot=document.getElementById('msdi-'+key); const line=document.getElementById('msl-'+(i+1));
+    if(dot){dot.textContent=ms[key]?'✓':'○';dot.className='ms-dot'+(ms[key]?' checked':'');}
+    if(line)line.className='ms-line'+(ms[key]?' done':'');
+  });
+}
+
+function updateMsSummary() {
+  const ms=S.case?.milestones||{}; const launch=S.case?.launchedAt; const summary=document.getElementById('ms-summary');
+  if(!summary||!launch)return;
+  const diffMin=ts=>ts?Math.round((new Date(ts)-new Date(launch))/60000)+' 分鐘':'—';
+  document.getElementById('ms-stat-cannula').textContent=diffMin(ms.cannula);
+  document.getElementById('ms-stat-xray').textContent=diffMin(ms.xray);
+  document.getElementById('ms-stat-transfer').textContent=diffMin(ms.transfer);
+  document.getElementById('ms-stat-total').textContent=diffMin(ms.transfer||ms.xray);
+  summary.style.display=Object.keys(ms).length>0?'block':'none';
+}
+
+function switchCase(caseId) { setActiveCase(caseId); loadNotifyPage(); showToast('切換至案件 '+caseId.slice(-3)); }
+
+function confirmArrival() {
+  if(!S.case||!S.role)return; const now=new Date().toISOString();
+  S.case.arrivals=S.case.arrivals||{}; S.case.arrivals[S.role]=now; saveCase();
+  document.getElementById('arrive-confirm-btn').style.display='none';
+  document.getElementById('arrive-done').style.display='block'; showToast('✅ 已確認就位！'); updateTrackPage();
+}
+
+function loadLaunchPage() {
+  const c=S.case; if(!c)return;
+  const npOK=!!c.npAssess; const npBadge=document.getElementById('launch-np-badge'); const npStatus=document.getElementById('launch-np-status');
+  if(npBadge&&npStatus){if(npOK){npBadge.className='resp-badge badge-ok';npBadge.textContent='✓ 完成';npStatus.textContent=fmtTime(new Date(c.npAssess.at))+(c.npAssess.lactate?'・Lac '+c.npAssess.lactate:'')+(c.npAssess.ph?'・pH '+c.npAssess.ph:'');}else{npBadge.className='resp-badge badge-wait';npBadge.textContent='待完成';npStatus.textContent='尚未完成到院評估';}}
+  const cvsOK=!!c.cvsAssess?.approved; const cvsBadge=document.getElementById('launch-cvs-badge'); const cvsStatus=document.getElementById('launch-cvs-status');
+  if(cvsBadge&&cvsStatus){if(cvsOK){cvsBadge.className='resp-badge badge-ok';cvsBadge.textContent='✓ 同意';cvsStatus.textContent=fmtTime(new Date(c.cvsAssess.at));}else{cvsBadge.className='resp-badge badge-wait';cvsBadge.textContent='待確認';cvsStatus.textContent='CVS 尚未完成評估';}}
+  const summaryEl=document.getElementById('launch-summary'); if(summaryEl)summaryEl.innerHTML=makePills([['案件',c.id],['患者',c.age+'歲・'+c.rhythm],['通報',fmtTime(new Date(c.createdAt))]]);
+  renderRespList('launch-resp-list');
+  const btn=document.getElementById('launch-btn'); const notReady=document.getElementById('launch-not-ready');
+  const ready=(npOK||cvsOK)||(S.role==='admin');
+  const hasCase=!!S.case;
+  if(btn){btn.disabled=!(ready&&hasCase);}
+  if(notReady)notReady.style.display=(ready||!hasCase)?'none':'flex';
+}
+
+function officialLaunch() {
+  if(!S.case)return;
+  showConfirm('🚨','確認正式啟動 ECPR？','此操作將通知所有人員就位，計時開始','立即啟動',()=>{
+    const now=new Date(); S.case.status='launched'; S.case.launchedAt=now.toISOString(); saveCase();
+    showToast('🚨 ECPR 正式啟動！所有人員就位！'); showPage('track'); updateTrackPage();
+  });
+}
+
+function openAssessForRole() {
+  if(S.role==='cvs'){loadCVSAssessPage();showPage('assess-cvs');}
+  else{loadSDMPage();showPage('assess-np');}
+}
+
+function loadSDMPage() {
+  const c=S.case; if(!c)return;
+  const doneBar=document.getElementById('sdm-done-bar'); const submitBtn=document.getElementById('np-assess-submit');
+  if(c.npAssess){
+    const a=c.npAssess;
+    if(doneBar){doneBar.style.display='flex';document.getElementById('sdm-done-time').textContent=fmtTime(new Date(a.at))+(a.lactate?'　Lac '+a.lactate:'')+(a.ph?'　pH '+a.ph:'');}
+    const lacEl=document.getElementById('np-lactate'); const phEl=document.getElementById('np-ph');
+    if(lacEl&&a.lactate){lacEl.value=a.lactate;updateLactateHint(a.lactate);}
+    if(phEl&&a.ph){phEl.value=a.ph;updatePHHint(a.ph);}
+    const sdmEl=document.getElementById('np-sdm-note'); if(sdmEl&&a.sdmNote)sdmEl.value=a.sdmNote;
+    const cNEl=document.getElementById('np-cause-note'); if(cNEl&&a.causeNote)cNEl.value=a.causeNote;
+    if(a.familyDecision==='agree'){const agreeEl=document.getElementById('family-agree');if(agreeEl)agreeEl.classList.add('on');}
+    if(submitBtn)submitBtn.textContent='🔄 更新 Quick SDM';
+  } else { if(doneBar)doneBar.style.display='none'; if(submitBtn)submitBtn.textContent='💾 存檔 Quick SDM，通知 CVS'; }
+}
+
+function goToAssess() { loadSDMPage(); showPage('assess-np'); }
+
+function loadCVSAssessPage() {
+  const c=S.case; if(!c)return;
+  const summaryCard=document.getElementById('cvs-np-summary'); const body=document.getElementById('cvs-np-summary-body'); const sdmStatus=document.getElementById('cvs-sdm-status');
+  if(summaryCard)summaryCard.style.display=c.npAssess?'block':'none';
+  if(body){if(c.npAssess){const a=c.npAssess;const lacLine=a.lactate?`Lactate: <b style="color:var(--amber)">${a.lactate}</b> mmol/L`:'';const phLine=a.ph?`pH: <b style="color:var(--amber)">${a.ph}</b>`:'';body.innerHTML=[lacLine&&phLine?`<div>${lacLine}　　${phLine}</div>`:lacLine||phLine?`<div>${lacLine||phLine}</div>`:'',a.causeNote?`<div>可能原因：${a.causeNote}</div>`:'',`<div>家屬決定：${a.familyDecision==='agree'?'<span style="color:var(--teal);font-weight:700">✅ 同意</span>':a.familyDecision==='refuse'?'<span style="color:var(--red)">🚫 不同意</span>':'<span style="color:var(--amber)">⏳ 待確認</span>'}</div>`].filter(Boolean).join('');if(sdmStatus)sdmStatus.textContent='已完成・點入可更新數值';}else{body.innerHTML='<div style="color:var(--amber)">⏳ 尚未執行 Quick SDM，請點右側進入</div>';if(sdmStatus)sdmStatus.textContent='點入進行家屬溝通 / Lactate・pH 判讀';}}
+  if(c.cvsAssess){const vEl=document.getElementById('cvs-vessel-note');const rEl=document.getElementById('cvs-risk-note');if(vEl&&c.cvsAssess.vesselNote)vEl.value=c.cvsAssess.vesselNote;if(rEl&&c.cvsAssess.riskNote)rEl.value=c.cvsAssess.riskNote;const lb=document.getElementById('cvs-launch-btn');if(lb){lb.textContent=c.status==='launched'?'🚨 已啟動（'+fmtTime(new Date(c.launchedAt))+'）':'🚨 一鍵正式啟動 ECPR';lb.disabled=c.status==='launched';}}
+  const sdmIcon=document.getElementById('cvs-check-sdm-icon');const sdmText=document.getElementById('cvs-check-sdm');const sdmSub=document.getElementById('cvs-check-sdm-sub');const sdmWarn=document.getElementById('cvs-sdm-warn');
+  if(c.npAssess){if(sdmIcon)sdmIcon.textContent='✅';if(sdmText){sdmText.textContent='Quick SDM 已完成';sdmText.style.color='var(--teal)';}if(sdmWarn)sdmWarn.style.display='none';}
+  else{if(sdmIcon)sdmIcon.textContent='⚠️';if(sdmText){sdmText.textContent='Quick SDM 尚未執行';sdmText.style.color='var(--amber)';}if(sdmWarn)sdmWarn.style.display='flex';}
+  const vIcon=document.getElementById('cvs-check-vessel-icon');const vText=document.getElementById('cvs-check-vessel');
+  if(c.cvsAssess){if(vIcon)vIcon.textContent='✅';if(vText){vText.textContent='置管評估已完成';vText.style.color='var(--teal)';}}
+  else{if(vIcon)vIcon.textContent='⏳';if(vText){vText.textContent='置管評估尚未填寫';vText.style.color='var(--muted)';}}
+}
+
+function showLaunchPage() { loadLaunchPage(); showPage('launch'); }
+
+// ══ 人員資料管理 ══
+const ROLE_META_LOGIN = {
+  emt:{name:'EMT',icon:'🚑',color:'#2f81f7'},
+  np:{name:'NP／急診醫師',icon:'👨‍⚕️',color:'#3fb950'},
+  cvs:{name:'CVS',icon:'🫀',color:'#d29922'},
+  or:{name:'OR Leader',icon:'🏥',color:'#f85149'},
+  perf:{name:'體循技師',icon:'⚙️',color:'#a371f7'},
+  nurse:{name:'急診護理師',icon:'🩺',color:'#2f81f7'},
+  admin:{name:'管理者',icon:'🔧',color:'#7d8590'},
+};
+
+function getUsers() { return JSON.parse(localStorage.getItem('ecpr_users')||'[]'); }
+function saveUsers(users) { localStorage.setItem('ecpr_users',JSON.stringify(users)); }
+
+let _selectedUser = null;
+
+function renderLoginUsers() {
+  const users=getUsers(); const listEl=document.getElementById('user-cards-login'); const listWrap=document.getElementById('user-list-login');
+  if(!listEl)return;
+  if(!users.length){if(listWrap)listWrap.style.display='none';_selectedUser=null;return;}
+  if(listWrap)listWrap.style.display='block';
+  listEl.innerHTML=users.map(u=>{const meta=ROLE_META_LOGIN[u.role]||{name:u.role,icon:'👤',color:'var(--muted)'};return `<div class="user-card" onclick="selectUser('${u.id}')" style="cursor:pointer"><div class="user-avatar" style="background:${meta.color}22;color:${meta.color}">${meta.icon}</div><div class="user-info"><div class="user-name">${u.name}</div><div class="user-meta">${meta.name}${u.title?'・'+u.title:''}</div></div><div style="color:var(--muted);font-size:18px">›</div></div>`;}).join('');
+}
+
+function selectUser(userId) {
+  const users=getUsers(); _selectedUser=users.find(u=>u.id===userId); if(!_selectedUser)return;
+  const meta=ROLE_META_LOGIN[_selectedUser.role]||{};
+  document.getElementById('pin-user-name').textContent=(meta.icon||'')+' '+_selectedUser.name;
+  document.getElementById('pin-role-hint').textContent=(meta.name||_selectedUser.role)+'  —  請輸入您設定的 5 位 PIN';
+  _pinInput=''; updatePinDots();
+  document.getElementById('pin-section').style.display='block';
+  document.getElementById('user-list-login').style.display='none';
+}
+
+function quickLogin(role) {
+  const meta=ROLE_META_LOGIN[role]||{name:role,icon:'👤'}; const users=getUsers(); const user=users.find(u=>u.role===role);
+  if(user){sessionStorage.setItem('ecpr_user',JSON.stringify(user));setRole(user.role,user.name,meta.icon||'');}
+  else{setRole(role,meta.name||role,meta.icon||'');}
+  showToast('✅ 快速登入：'+(meta.name||role));
+}
+
+function pinBack() { _selectedUser=null; _pinInput=''; renderLoginUsers(); }
+
+const PINS = { emt:localStorage.getItem('pin_emt')||'05845', np:localStorage.getItem('pin_np')||'05845', cvs:localStorage.getItem('pin_cvs')||'05845', or:localStorage.getItem('pin_or')||'05845', perf:localStorage.getItem('pin_perf')||'05845', admin:localStorage.getItem('pin_admin')||'05845' };
+let _loginRole=null, _pinInput='';
+
+function pinPress(digit) { if(_pinInput.length>=5)return; _pinInput+=digit; updatePinDots(); if(_pinInput.length===5)setTimeout(checkPin,150); }
+function pinDel() { _pinInput=_pinInput.slice(0,-1); updatePinDots(); }
+function updatePinDots() { document.querySelectorAll('#pin-dots .pin-dot').forEach((dot,i)=>{dot.classList.toggle('filled',i<_pinInput.length);dot.classList.remove('error');}); }
+
+function checkPin() {
+  const masterPin=localStorage.getItem('pin_master')||'05845';
+  if(!_selectedUser){
+    if(_pinInput===masterPin){setTimeout(()=>{_pinInput='';updatePinDots();showPage('role');document.getElementById('bottom-nav').classList.add('visible');},400);return;}
+    document.querySelectorAll('#pin-dots .pin-dot').forEach(d=>d.classList.add('error'));
+    setTimeout(()=>{_pinInput='';updatePinDots();},600);showToast('PIN 碼錯誤，請再試');return;
+  }
+  if(_pinInput===_selectedUser.pin){
+    const meta=ROLE_META_LOGIN[_selectedUser.role]||{};
+    sessionStorage.setItem('ecpr_user',JSON.stringify(_selectedUser));
+    setRole(_selectedUser.role,_selectedUser.name,meta.icon||'');
+  } else {
+    document.querySelectorAll('.pin-dot').forEach(d=>d.classList.add('error'));
+    setTimeout(()=>{_pinInput='';updatePinDots();},600);showToast('PIN 碼錯誤，請再試');
+  }
+}
+
+let _regPin='', _editUserId=null, _selectedRegRole=null;
+
+function openRegister(userId) {
+  _regPin='';_editUserId=userId||null;_selectedRegRole=null;
+  document.getElementById('reg-title').textContent=userId?'編輯帳號':'建立帳號';
+  document.getElementById('reg-delete-btn').style.display=userId?'block':'none';
+  ['reg-name','reg-title-field','reg-phone'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  const mvpEl=document.getElementById('reg-mvp');const extEl=document.getElementById('reg-ext');
+  if(mvpEl)mvpEl.value='';if(extEl)extEl.value='';
+  document.getElementById('reg-pin-hint').textContent='請輸入 5 位 PIN 碼';
+  document.querySelectorAll('#reg-role-grid .login-role-btn').forEach(b=>b.classList.remove('selected'));
+  updateRegPinDots();
+  if(userId){const u=getUsers().find(x=>x.id===userId);if(u){document.getElementById('reg-name').value=u.name;document.getElementById('reg-title-field').value=u.title||'';if(mvpEl)mvpEl.value=u.mvp||'';if(extEl)extEl.value=u.ext||'';document.getElementById('reg-phone').value=u.phone||'';_selectedRegRole=u.role;_regPin=u.pin;updateRegPinDots();const btn=document.querySelector(`#reg-role-grid [data-role="${u.role}"]`);if(btn)btn.classList.add('selected');}}
+  showPage('register');
+}
+
+function regSelectRole(btn) { document.querySelectorAll('#reg-role-grid .login-role-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); _selectedRegRole=btn.dataset.role; }
+function regPinPress(d) { if(_regPin.length>=5)return; _regPin+=d; updateRegPinDots(); }
+function regPinDel() { _regPin=_regPin.slice(0,-1); updateRegPinDots(); }
+function regPinClear() { _regPin=''; updateRegPinDots(); }
+function updateRegPinDots() { document.querySelectorAll('#reg-pin-dots .pin-dot').forEach((d,i)=>{d.classList.toggle('filled',i<_regPin.length);}); const hint=document.getElementById('reg-pin-hint');if(hint){if(_regPin.length===5){hint.textContent='✓ PIN 設定完成';hint.style.color='var(--teal)';}else{hint.textContent=`已輸入 ${_regPin.length} / 5 位`;hint.style.color='var(--muted)';}}}
+
+function saveUser() {
+  const name=document.getElementById('reg-name').value.trim(); const title=document.getElementById('reg-title-field').value.trim();
+  const mvp=document.getElementById('reg-mvp')?.value.trim()||''; const ext=document.getElementById('reg-ext')?.value.trim()||'';
+  const phone=document.getElementById('reg-phone').value.trim();
+  if(!name){showToast('請輸入姓名');return;} if(!_selectedRegRole){showToast('請選擇職類');return;} if(_regPin.length!==5){showToast('請設定 5 位 PIN 碼');return;}
+  const users=getUsers();
+  if(_editUserId){const idx=users.findIndex(u=>u.id===_editUserId);if(idx>=0)users[idx]={...users[idx],name,title,mvp,ext,phone,role:_selectedRegRole,pin:_regPin};}
+  else{users.push({id:'U'+Date.now(),name,title,mvp,ext,phone,role:_selectedRegRole,pin:_regPin,createdAt:new Date().toISOString()});}
+  saveUsers(users); showToast('✅ 帳號已儲存！'); renderLoginUsers(); renderAllUsers(); showPage('login');
+}
+
+function deleteUser() { if(!_editUserId)return; if(!confirm('確定刪除此帳號？'))return; const users=getUsers().filter(u=>u.id!==_editUserId); saveUsers(users); showToast('🗑 帳號已刪除'); renderLoginUsers(); renderAllUsers(); showPage('login'); }
+
+function saveOncall() {
+  const data={cvsName:document.getElementById('oc-cvs-name')?.value||document.getElementById('oc-cvs-name-admin')?.value||'',cvsPhone:document.getElementById('oc-cvs-phone')?.value||document.getElementById('oc-cvs-phone-admin')?.value||'',savedAt:new Date().toISOString()};
+  localStorage.setItem('ecpr_oncall',JSON.stringify(data)); showToast('✅ 今日值班已儲存');
+}
+
+function loadOncallForm() {
+  const data=JSON.parse(localStorage.getItem('ecpr_oncall')||'null'); if(!data)return;
+  const set=(id,val)=>{const el=document.getElementById(id);if(el)el.value=val||'';};
+  set('oc-cvs-name',data.cvsName);set('oc-cvs-phone',data.cvsPhone);
+  set('oc-cvs-name-admin',data.cvsName);set('oc-cvs-phone-admin',data.cvsPhone);
+}
+
+const ROLE_GROUPS = [
+  {role:'cvs',label:'🫀 CVS',color:'var(--amber)'},
+  {role:'np',label:'👨‍⚕️ NP ／ 急診醫師',color:'var(--teal)'},
+  {role:'nurse',label:'🩺 急診護理師',color:'var(--blue)'},
+  {role:'or',label:'🏥 OR Leader',color:'var(--purple)'},
+  {role:'perf',label:'⚙️ 體循技師',color:'var(--teal)'},
+  {role:'emt',label:'🚑 EMT',color:'var(--red)'},
+  {role:'admin',label:'🔧 管理者',color:'var(--muted)'},
+];
+
+function showTeamPage() { renderTeamPage(); loadOncallForm(); const adminSec=document.getElementById('team-admin-section');if(adminSec)adminSec.style.display=S.role==='admin'?'block':'none'; showPage('team'); }
+
+function renderTeamPage() {
+  const users=getUsers(); const oncall=JSON.parse(localStorage.getItem('ecpr_oncall')||'null');
+  const el=document.getElementById('team-role-groups'); if(!el)return;
+  const banner=document.getElementById('team-oncall-banner'); const content=document.getElementById('team-oncall-content');
+  if(oncall&&oncall.cvsName&&banner&&content){banner.style.display='block';content.innerHTML=`<div style="display:flex;align-items:center;gap:10px"><span style="font-size:18px">🫀</span><div><div style="font-size:14px;font-weight:700">${oncall.cvsName}</div><div style="font-size:12px;color:var(--muted)">${oncall.cvsPhone?'📱 '+oncall.cvsPhone:''}</div></div><div style="margin-left:auto;font-size:11px;color:var(--amber)">今日CVS</div></div>`;}
+  else if(banner)banner.style.display='none';
+  el.innerHTML=ROLE_GROUPS.map(group=>{
+    const members=users.filter(u=>u.role===group.role);
+    return `<div class="team-group" style="margin-bottom:10px;border:1px solid var(--border);border-radius:12px;overflow:hidden"><div class="team-group-header" onclick="toggleTeamGroup(this)" style="display:flex;align-items:center;gap:10px;padding:13px 14px;cursor:pointer;background:var(--bg2);user-select:none"><div style="font-size:15px;font-weight:700;flex:1;color:${group.color}">${group.label}</div><div style="font-size:12px;color:var(--muted)">${members.length} 人</div><div class="team-chevron" style="font-size:14px;color:var(--muted);transition:.2s">▾</div></div><div class="team-group-body" style="display:${members.length>0?'block':'none'}">${members.length===0?`<div style="padding:12px 14px;font-size:12px;color:var(--muted);text-align:center">尚無人員</div>`:members.map(u=>`<div style="display:flex;align-items:center;gap:12px;padding:13px 14px;border-top:1px solid var(--border)"><div style="width:40px;height:40px;border-radius:50%;flex-shrink:0;background:${group.color}22;color:${group.color};display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700">${u.name.slice(0,1)}</div><div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:700;margin-bottom:3px">${u.name}</div><div style="font-size:11px;color:var(--muted)">${u.title||''}</div><div style="display:flex;gap:10px;margin-top:4px;flex-wrap:wrap">${u.mvp?`<span style="font-size:11px;font-family:'Courier New',monospace;background:rgba(210,153,34,.15);color:var(--amber);padding:2px 7px;border-radius:4px">📟 ${u.mvp}</span>`:''} ${u.ext?`<span style="font-size:11px;font-family:'Courier New',monospace;background:var(--bg3);color:var(--muted);padding:2px 7px;border-radius:4px">☎️ ${u.ext}</span>`:''} ${u.phone?`<span style="font-size:11px;color:var(--muted)">📱 ${u.phone}</span>`:''}</div></div><button onclick="openRegister('${u.id}');showPage('register')" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12px;color:var(--muted);font-family:inherit;flex-shrink:0">編輯</button></div>`).join('')}<div style="padding:10px 14px;border-top:1px solid var(--border);background:var(--bg3)"><button onclick="openRegisterWithRole('${group.role}');showPage('register')" style="background:none;border:none;color:${group.color};font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">＋ 新增</button></div></div></div>`;
+  }).join('');
+}
+
+function toggleTeamGroup(header) { const body=header.nextElementSibling; const chevron=header.querySelector('.team-chevron'); const isOpen=body.style.display!=='none'; body.style.display=isOpen?'none':'block'; chevron.style.transform=isOpen?'rotate(-90deg)':''; }
+
+function openRegisterWithRole(role) { openRegister(); setTimeout(()=>{const btn=document.querySelector(`#reg-role-grid [data-role="${role}"]`);if(btn)btn.click();},100); }
+
+function renderAllUsers() {
+  const el=document.getElementById('all-user-list'); if(!el)return;
+  const users=getUsers(); if(!users.length){el.innerHTML='<div style="text-align:center;color:var(--muted);padding:20px;font-size:13px">尚無人員設定</div>';return;}
+  el.innerHTML=users.map(u=>{const meta=ROLE_META_LOGIN[u.role]||{name:u.role,icon:'👤',color:'var(--muted)'};return `<div class="user-card"><div class="user-avatar" style="background:${meta.color}22;color:${meta.color}">${meta.icon}</div><div class="user-info"><div class="user-name">${u.name}</div><div class="user-meta">${meta.name}${u.title?'・'+u.title:''}</div></div><div class="user-actions"><button class="icon-btn" onclick="openRegister('${u.id}');showPage('register')" title="編輯">✏️</button></div></div>`;}).join('');
+}
+
+// ══ INIT ══
+function initDefaultUsers() {
+  const existing=getUsers(); if(existing.length>0)return;
+  const defaults=[{id:'U_CVS_001',name:'陳胤嘉',title:'主治醫師',role:'cvs',mvp:'',phone:'',ext:'',pin:'05845',createdAt:new Date().toISOString()},{id:'U_NP_001',name:'急診專師',title:'專科護理師',role:'np',mvp:'',phone:'',ext:'1920',pin:'05845',createdAt:new Date().toISOString()}];
+  saveUsers(defaults);
+}
+initDefaultUsers();
+
+const _sRole=sessionStorage.getItem('ecpr_role'); const _sName=sessionStorage.getItem('ecpr_role_name'); const _sIcon=sessionStorage.getItem('ecpr_role_icon');
+if(_sRole&&_sName){S.role=_sRole;S.roleName=_sName;S.roleIcon=_sIcon||'';document.getElementById('role-chip').textContent=(_sIcon||'')+' '+_sName;document.getElementById('role-chip').classList.add('set');document.getElementById('bottom-nav').classList.add('visible');showPage('role');}
+else{showPage('splash');renderLoginUsers();}
+
+if(S.case&&S.case.status==='active'){document.getElementById('bottom-nav').classList.add('visible');updateNavActive();startCVSWatch();}
+</script>
+</body>
+</html>
