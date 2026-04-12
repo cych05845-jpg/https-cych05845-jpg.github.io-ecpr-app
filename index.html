@@ -628,32 +628,32 @@ body{
         <div class="page-title" style="margin-top:4px">選擇角色</div>
         <div class="page-sub">// select your role</div>
         <div class="role-grid">
-          <div class="role-card emt" onclick="setRole('emt','EMT','🚑')">
+          <div class="role-card emt" onclick="requireLogin('emt','EMT','🚑')">
             <div class="role-icon">🚑</div>
             <div class="role-name">EMT</div>
             <div class="role-desc">院前評估通報</div>
           </div>
-          <div class="role-card np" onclick="setRole('np','NP／急診醫師','👨‍⚕️')">
+          <div class="role-card np" onclick="requireLogin('np','NP／急診醫師','👨‍⚕️')">
             <div class="role-icon">👨‍⚕️</div>
             <div class="role-name">NP／急診醫師</div>
             <div class="role-desc">到院評估協調</div>
           </div>
-          <div class="role-card cvs" onclick="setRole('cvs','CVS','🫀')">
+          <div class="role-card cvs" onclick="requireLogin('cvs','CVS','🫀')">
             <div class="role-icon">🫀</div>
             <div class="role-name">CVS</div>
             <div class="role-desc">外科確認就位</div>
           </div>
-          <div class="role-card or" onclick="setRole('or','OR Leader','🏥')">
+          <div class="role-card or" onclick="requireLogin('or','OR Leader','🏥')">
             <div class="role-icon">🏥</div>
             <div class="role-name">OR Leader</div>
             <div class="role-desc">手術室備台</div>
           </div>
-          <div class="role-card perf" onclick="setRole('perf','體循技師','⚙️')">
+          <div class="role-card perf" onclick="requireLogin('perf','體循技師','⚙️')">
             <div class="role-icon">⚙️</div>
             <div class="role-name">體循技師</div>
             <div class="role-desc">機器準備就位</div>
           </div>
-          <div class="role-card nurse" onclick="setRole('nurse','急診護理師','🩺')">
+          <div class="role-card nurse" onclick="requireLogin('nurse','急診護理師','🩺')">
             <div class="role-icon">🩺</div>
             <div class="role-name">急診護理師</div>
             <div class="role-desc">檢傷接收備料</div>
@@ -1908,7 +1908,30 @@ body{
     <button class="nav-btn" id="nb-notify" onclick="navTo('notify')">
       <span class="ni">🔔</span><span>通知</span>
     </button>
+    <div class="nav-divider"></div>
+    <button class="nav-btn" id="nb-switch" onclick="showSwitchModal()">
+      <span class="ni">🔄</span><span>切換</span>
+    </button>
   </nav>
+
+  <!-- 切換角色 Modal -->
+  <div id="switch-modal" style="display:none;position:fixed;inset:0;z-index:9999;
+    background:rgba(0,0,0,.75);backdrop-filter:blur(4px);
+    align-items:center;justify-content:center;padding:20px">
+    <div style="background:var(--bg1);border-radius:16px;padding:24px;width:100%;max-width:360px">
+      <div style="font-size:16px;font-weight:700;margin-bottom:6px">切換角色／帳號</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:20px">目前：<span id="switch-current"></span></div>
+      <div id="switch-role-list" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px"></div>
+      <button onclick="hideSwitchModal()" style="width:100%;padding:12px;border-radius:10px;
+        border:1px solid var(--border);background:transparent;color:var(--muted);font-size:14px;cursor:pointer">取消</button>
+    </div>
+  </div>
+
+  <!-- Admin模式標示 -->
+  <div id="admin-mode-bar" style="display:none;position:fixed;top:0;left:0;right:0;z-index:8000;
+    background:#f0a500;color:#000;text-align:center;font-size:12px;font-weight:700;padding:4px">
+    🔧 管理者模式 — 正在以 <span id="admin-mode-role"></span> 身份操作
+  </div>
 
 </div><!-- /app -->
 
@@ -2017,6 +2040,103 @@ function navTo(id) {
     if (hasCase) { loadNotifyPage(); showPage('notify'); }
     else { updateTrackPage(); showPage('track'); }
   } else { showPage(id); }
+}
+
+function requireLogin(role, name, icon) {
+  // 如果已登入且角色符合（或是admin模式）→ 直接進入
+  if (S.user && (S.user.role === role || S.user.role === 'admin')) {
+    setRole(role, name, icon);
+    return;
+  }
+  // 如果已登入但角色不符 → 提示需要對應帳號
+  if (S.user) {
+    showToast('⚠️ 請用對應角色帳號登入');
+    return;
+  }
+  // 未登入 → 跳到登入頁，記住目標角色
+  window._pendingRole = { role, name, icon };
+  showToast('請先登入');
+  showPage('login');
+}
+
+function showSwitchModal() {
+  const modal = document.getElementById('switch-modal');
+  const currentEl = document.getElementById('switch-current');
+  const listEl = document.getElementById('switch-role-list');
+  
+  // 顯示目前角色
+  const isAdminMode = S.adminMode;
+  currentEl.textContent = isAdminMode ? 
+    `管理者模式（${S.roleName}）` : 
+    (S.roleName || '未登入');
+
+  // 如果是admin，顯示可切換的角色
+  const isAdmin = S.user && S.user.role === 'admin';
+  if (isAdmin) {
+    const roles = [
+      {role:'emt', name:'EMT', icon:'🚑'},
+      {role:'np', name:'NP／急診醫師', icon:'👨‍⚕️'},
+      {role:'cvs', name:'CVS', icon:'🫀'},
+      {role:'or', name:'OR Leader', icon:'🏥'},
+      {role:'perf', name:'體循技師', icon:'⚙️'},
+      {role:'nurse', name:'急診護理師', icon:'🩺'},
+      {role:'admin', name:'管理者', icon:'🔧'},
+    ];
+    listEl.innerHTML = roles.map(r => `
+      <button onclick="switchToRole('${r.role}','${r.name}','${r.icon}')" 
+        style="padding:12px 8px;border-radius:10px;border:1px solid var(--border);
+        background:${S.role===r.role?'var(--blue-bg)':'var(--bg2)'};
+        color:${S.role===r.role?'var(--blue)':'var(--text)'};
+        font-size:13px;cursor:pointer;text-align:center">
+        <div style="font-size:22px;margin-bottom:4px">${r.icon}</div>
+        <div style="font-weight:600">${r.name}</div>
+      </button>
+    `).join('');
+  } else {
+    // 非admin只能重新登入
+    listEl.innerHTML = `
+      <button onclick="reLogin()" style="grid-column:1/-1;padding:14px;border-radius:10px;
+        border:1px solid var(--border);background:var(--bg2);color:var(--text);
+        font-size:14px;cursor:pointer">
+        🔄 重新登入
+      </button>
+    `;
+  }
+
+  modal.style.display = 'flex';
+}
+
+function hideSwitchModal() {
+  document.getElementById('switch-modal').style.display = 'none';
+}
+
+function switchToRole(role, name, icon) {
+  hideSwitchModal();
+  S.adminMode = (S.user && S.user.role === 'admin' && role !== 'admin');
+  
+  // 更新admin模式標示
+  const bar = document.getElementById('admin-mode-bar');
+  const barRole = document.getElementById('admin-mode-role');
+  if (S.adminMode) {
+    bar.style.display = 'block';
+    barRole.textContent = name;
+  } else {
+    bar.style.display = 'none';
+  }
+  
+  setRole(role, name, icon);
+  showToast('✅ 已切換至：' + name);
+}
+
+function reLogin() {
+  hideSwitchModal();
+  S.role = null; S.roleName = ''; S.roleIcon = ''; S.user = null; S.adminMode = false;
+  sessionStorage.clear();
+  document.getElementById('admin-mode-bar').style.display = 'none';
+  document.getElementById('bottom-nav').classList.remove('visible');
+  document.getElementById('role-chip').textContent = '選擇角色';
+  document.getElementById('role-chip').classList.remove('set');
+  showPage('login');
 }
 
 function updateNavActive() {
@@ -2945,11 +3065,19 @@ function checkPin() {
     document.querySelectorAll('#pin-dots .pin-dot').forEach(d=>d.classList.add('error'));
     setTimeout(()=>{_pinInput='';updatePinDots();},600);showToast('PIN 碼錯誤，請再試');return;
   }
-  if(_pinInput===_selectedUser.pin){
+  if(_pinInput===String(_selectedUser.pin||_selectedUser.password||"")){
     const meta=ROLE_META_LOGIN[_selectedUser.role]||{};
     sessionStorage.setItem('ecpr_user',JSON.stringify(_selectedUser));
     S.user = _selectedUser; // 記住登入者含unit資訊
-    setRole(_selectedUser.role,_selectedUser.name,meta.icon||'');
+    // 如果有待進入的角色（從首頁點角色觸發），且是admin可切換
+    if (window._pendingRole && (_selectedUser.role === 'admin' || _selectedUser.role === window._pendingRole.role)) {
+      const p = window._pendingRole;
+      window._pendingRole = null;
+      setRole(p.role, p.name, p.icon);
+    } else {
+      window._pendingRole = null;
+      setRole(_selectedUser.role,_selectedUser.name,meta.icon||'');
+    }
   } else {
     document.querySelectorAll('.pin-dot').forEach(d=>d.classList.add('error'));
     setTimeout(()=>{_pinInput='';updatePinDots();},600);showToast('PIN 碼錯誤，請再試');
@@ -2978,15 +3106,36 @@ function regPinDel() { _regPin=_regPin.slice(0,-1); updateRegPinDots(); }
 function regPinClear() { _regPin=''; updateRegPinDots(); }
 function updateRegPinDots() { document.querySelectorAll('#reg-pin-dots .pin-dot').forEach((d,i)=>{d.classList.toggle('filled',i<_regPin.length);}); const hint=document.getElementById('reg-pin-hint');if(hint){if(_regPin.length===5){hint.textContent='✓ PIN 設定完成';hint.style.color='var(--teal)';}else{hint.textContent=`已輸入 ${_regPin.length} / 5 位`;hint.style.color='var(--muted)';}}}
 
-function saveUser() {
+async function saveUser() {
   const name=document.getElementById('reg-name').value.trim(); const title=document.getElementById('reg-title-field').value.trim();
   const mvp=document.getElementById('reg-mvp')?.value.trim()||''; const ext=document.getElementById('reg-ext')?.value.trim()||'';
   const phone=document.getElementById('reg-phone').value.trim();
   if(!name){showToast('請輸入姓名');return;} if(!_selectedRegRole){showToast('請選擇職類');return;} if(_regPin.length!==5){showToast('請設定 5 位 PIN 碼');return;}
-  const users=getUsers();
-  if(_editUserId){const idx=users.findIndex(u=>u.id===_editUserId);if(idx>=0)users[idx]={...users[idx],name,title,mvp,ext,phone,role:_selectedRegRole,pin:_regPin};}
-  else{users.push({id:'U'+Date.now(),name,title,mvp,ext,phone,role:_selectedRegRole,pin:_regPin,createdAt:new Date().toISOString()});}
-  saveUsers(users); showToast('✅ 帳號已儲存！'); renderLoginUsers(); renderAllUsers(); showPage('login');
+  
+  showToast('⏳ 儲存中...');
+  
+  // 同步到 Google Sheets
+  const account = {
+    username: 'U'+Date.now(),
+    password: _regPin,
+    role: _selectedRegRole,
+    displayname: name,
+    unit: title||'',
+    MVP: mvp||''
+  };
+  const res = await apiCall('addAccount', { account });
+  
+  if(res.success){
+    // 同時更新本地快取
+    const users = await getUsers();
+    users.push({id:account.username, name, title, mvp, ext, phone, role:_selectedRegRole, pin:_regPin, password:_regPin, createdAt:new Date().toISOString()});
+    localStorage.setItem('ecpr_users', JSON.stringify(users));
+    sessionStorage.removeItem('ecpr_users_cache');
+    showToast('✅ 帳號已儲存！');
+    renderLoginUsers(); renderAllUsers(); showPage('login');
+  } else {
+    showToast('❌ 儲存失敗，請再試');
+  }
 }
 
 function deleteUser() { if(!_editUserId)return; if(!confirm('確定刪除此帳號？'))return; const users=getUsers().filter(u=>u.id!==_editUserId); saveUsers(users); showToast('🗑 帳號已刪除'); renderLoginUsers(); renderAllUsers(); showPage('login'); }
