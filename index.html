@@ -1041,6 +1041,9 @@ body{
           </div>
         </div>
 
+        <!-- 登入後的角色功能入口 -->
+        <div id="role-action-block" style="display:none;margin-top:16px"></div>
+
         <div id="track-latest" style="display:none;margin-bottom:16px">
           <div style="font-size:11px;color:var(--muted);font-family:'Courier New',monospace;
             margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">
@@ -2016,9 +2019,12 @@ function setRole(role, name, icon) {
   } else if (role === 'admin') {
     showPage('role');
   } else {
+    // 登入後跳到通知頁（可看案件），如果沒案件就跳追蹤頁
+    // 同時確保底部導覽可用
     const hasCase = S.case && S.case.status !== 'cancelled';
     if (hasCase) { loadNotifyPage(); showPage('notify'); }
-    else { updateTrackPage(); showPage('track'); }
+    else { updateTrackPage(); updateRoleActionBlock(); showPage('track'); }
+    showToast('✅ 已登入：' + name);
   }
   updateNavActive();
 }
@@ -2043,9 +2049,33 @@ function navTo(id) {
 }
 
 function requireLogin(role, name, icon) {
-  // Admin 或 admin模式 → 可以切換任何角色
+  // Admin → 直接進入任何角色，顯示管理者模式標示
   if (S.user && S.user.role === 'admin') {
-    switchToRole(role, name, icon);
+    S.adminMode = true;
+    const bar = document.getElementById('admin-mode-bar');
+    const barRole = document.getElementById('admin-mode-role');
+    if (bar) { bar.style.display = 'block'; }
+    if (barRole) { barRole.textContent = name; }
+    // 直接用setRole進入該角色
+    S.role = role; S.roleName = name; S.roleIcon = icon;
+    sessionStorage.setItem('ecpr_role', role);
+    document.getElementById('role-chip').textContent = (icon ? icon+' ' : '') + name;
+    document.getElementById('bottom-nav').classList.add('visible');
+    // 跳到對應頁面
+    if (role === 'emt') {
+      if (!window._pendingCaseId) {
+        const now = new Date();
+        window._pendingCaseId = 'ECPR-' + now.toISOString().slice(0,10).replace(/-/g,'') + '-' + String(Math.floor(Math.random()*900)+100);
+      }
+      const previewEl = document.getElementById('emt-preview-id');
+      if (previewEl) previewEl.textContent = window._pendingCaseId;
+      showPage('emt');
+    } else {
+      const hasCase = S.case && S.case.status !== 'cancelled';
+      if (hasCase) { loadNotifyPage(); showPage('notify'); }
+      else { updateTrackPage(); showPage('track'); }
+    }
+    updateNavActive();
     return;
   }
   // 已登入且角色符合 → 直接進入
@@ -2055,11 +2085,10 @@ function requireLogin(role, name, icon) {
   }
   // 已登入但角色不符 → 提示
   if (S.user) {
-    showToast('⚠️ 請用對應角色帳號登入');
+    showToast('⚠️ 此帳號無此角色權限');
     return;
   }
-  // 未登入 → 跳到登入頁，記住目標角色
-  window._pendingRole = { role, name, icon };
+  // 未登入 → 跳到登入頁
   showToast('請先登入');
   showPage('login');
 }
@@ -2128,8 +2157,30 @@ function switchToRole(role, name, icon) {
   } else {
     bar.style.display = 'none';
   }
-  
-  setRole(role, name, icon);
+
+  // 更新角色狀態
+  S.role = role; S.roleName = name; S.roleIcon = icon;
+  sessionStorage.setItem('ecpr_role', role);
+  document.getElementById('role-chip').textContent = (icon ? icon+' ' : '') + name;
+  document.getElementById('bottom-nav').classList.add('visible');
+
+  // 跳到對應頁面
+  if (role === 'emt') {
+    if (!window._pendingCaseId) {
+      const now = new Date();
+      window._pendingCaseId = 'ECPR-' + now.toISOString().slice(0,10).replace(/-/g,'') + '-' + String(Math.floor(Math.random()*900)+100);
+    }
+    const previewEl = document.getElementById('emt-preview-id');
+    if (previewEl) previewEl.textContent = window._pendingCaseId;
+    showPage('emt');
+  } else if (role === 'admin') {
+    showPage('role');
+  } else {
+    const hasCase = S.case && S.case.status !== 'cancelled';
+    if (hasCase) { loadNotifyPage(); showPage('notify'); }
+    else { updateTrackPage(); showPage('track'); }
+  }
+  updateNavActive();
   showToast('✅ 已切換至：' + name);
 }
 
@@ -2412,6 +2463,51 @@ const TRACK_NODES = [
   { key: 'xray',     label: 'X光\n確認',   field: c => c.milestones?.xray },
   { key: 'transfer', label: '轉入\nICU',   field: c => c.milestones?.transfer },
 ];
+
+function updateRoleActionBlock() {
+  const block = document.getElementById('role-action-block');
+  if (!block || !S.user) return;
+  
+  const role = S.role;
+  let content = '';
+  
+  if (role === 'np') {
+    content = `
+      <div style="background:var(--bg1);border:1px solid var(--teal);border-radius:14px;padding:16px">
+        <div style="font-size:13px;color:var(--teal);font-weight:700;margin-bottom:12px">👨‍⚕️ NP／急診醫師 功能</div>
+        <button onclick="loadNotifyPage();showPage('notify')" style="width:100%;padding:14px;background:var(--teal);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:8px">
+          📋 查看通報案件
+        </button>
+      </div>`;
+  } else if (role === 'cvs') {
+    content = `
+      <div style="background:var(--bg1);border:1px solid var(--amber);border-radius:14px;padding:16px">
+        <div style="font-size:13px;color:var(--amber);font-weight:700;margin-bottom:12px">🫀 CVS 功能</div>
+        <button onclick="loadNotifyPage();showPage('notify')" style="width:100%;padding:14px;background:var(--amber);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:8px">
+          📋 查看通報案件
+        </button>
+      </div>`;
+  } else if (role === 'nurse') {
+    content = `
+      <div style="background:var(--bg1);border:1px solid var(--blue);border-radius:14px;padding:16px">
+        <div style="font-size:13px;color:var(--blue);font-weight:700;margin-bottom:12px">🩺 護理師 功能</div>
+        <button onclick="loadNotifyPage();showPage('notify')" style="width:100%;padding:14px;background:var(--blue);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer">
+          📋 查看案件通知
+        </button>
+      </div>`;
+  } else if (role === 'or' || role === 'perf') {
+    content = `
+      <div style="background:var(--bg1);border:1px solid var(--purple);border-radius:14px;padding:16px">
+        <div style="font-size:13px;color:var(--purple);font-weight:700;margin-bottom:12px">${role === 'or' ? '🏥 OR Leader' : '⚙️ 體循技師'} 功能</div>
+        <button onclick="loadNotifyPage();showPage('notify')" style="width:100%;padding:14px;background:var(--purple);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer">
+          📋 查看案件通知
+        </button>
+      </div>`;
+  }
+  
+  block.style.display = content ? 'block' : 'none';
+  block.innerHTML = content;
+}
 
 function updateTrackPage() {
   const cases = getAllCases();
@@ -3064,29 +3160,41 @@ function pinDel() { _pinInput=_pinInput.slice(0,-1); updatePinDots(); }
 function updatePinDots() { document.querySelectorAll('#pin-dots .pin-dot').forEach((dot,i)=>{dot.classList.toggle('filled',i<_pinInput.length);dot.classList.remove('error');}); }
 
 function checkPin() {
-  const masterPin=localStorage.getItem('pin_master')||'05845';
-  if(!_selectedUser){
-    if(_pinInput===masterPin){setTimeout(()=>{_pinInput='';updatePinDots();showPage('role');document.getElementById('bottom-nav').classList.add('visible');},400);return;}
-    document.querySelectorAll('#pin-dots .pin-dot').forEach(d=>d.classList.add('error'));
-    setTimeout(()=>{_pinInput='';updatePinDots();},600);showToast('PIN 碼錯誤，請再試');return;
+  const masterPin = localStorage.getItem('pin_master') || '05845';
+  // 沒有選擇帳號 → 用 master PIN
+  if (!_selectedUser) {
+    if (_pinInput === masterPin) {
+      setTimeout(() => { _pinInput=''; updatePinDots(); showPage('role'); document.getElementById('bottom-nav').classList.add('visible'); }, 400);
+      return;
+    }
+    document.querySelectorAll('#pin-dots .pin-dot').forEach(d => d.classList.add('error'));
+    setTimeout(() => { _pinInput=''; updatePinDots(); }, 600);
+    showToast('PIN 碼錯誤，請再試');
+    return;
   }
-  if(_pinInput===String(_selectedUser.pin||_selectedUser.password||"")){
-    const meta=ROLE_META_LOGIN[_selectedUser.role]||{};
-    sessionStorage.setItem('ecpr_user',JSON.stringify(_selectedUser));
-    S.user = _selectedUser; // 記住登入者含unit資訊
-    // 如果有待進入的角色（從首頁點角色觸發），且是admin可切換
-    if (window._pendingRole && (_selectedUser.role === 'admin' || _selectedUser.role === window._pendingRole.role)) {
-      const p = window._pendingRole;
-      window._pendingRole = null;
-      setRole(p.role, p.name, p.icon);
+
+  // 比對密碼（強制字串，支援 pin 或 password 欄位）
+  const correctPin = String(_selectedUser.pin || _selectedUser.password || '');
+  if (_pinInput === correctPin) {
+    const meta = ROLE_META_LOGIN[_selectedUser.role] || {};
+    const displayName = _selectedUser.displayname || _selectedUser.name || _selectedUser.username || '使用者';
+    sessionStorage.setItem('ecpr_user', JSON.stringify(_selectedUser));
+    S.user = _selectedUser;
+    window._pendingRole = null;
+
+    // Admin → 停在角色選擇頁，可以直接點任何角色
+    if (_selectedUser.role === 'admin') {
+      setRole('admin', displayName, meta.icon || '🔧');
+      showPage('role');
+      document.getElementById('bottom-nav').classList.add('visible');
+      showToast('✅ 管理者登入成功，請選擇角色');
     } else {
-      window._pendingRole = null;
-      const displayName = _selectedUser.displayname || _selectedUser.name || _selectedUser.username || '使用者';
-      setRole(_selectedUser.role, displayName, meta.icon||'');
+      setRole(_selectedUser.role, displayName, meta.icon || '');
     }
   } else {
-    document.querySelectorAll('.pin-dot').forEach(d=>d.classList.add('error'));
-    setTimeout(()=>{_pinInput='';updatePinDots();},600);showToast('PIN 碼錯誤，請再試');
+    document.querySelectorAll('.pin-dot').forEach(d => d.classList.add('error'));
+    setTimeout(() => { _pinInput=''; updatePinDots(); }, 600);
+    showToast('PIN 碼錯誤，請再試');
   }
 }
 
