@@ -1939,6 +1939,22 @@ body{
 </div>
 
 <script>
+// ══ Google Sheets API ══
+const API_URL = 'https://script.google.com/macros/s/AKfycby9DFA883qN7MrPmP5J0jbk_awYYgN9O4fikNBYBrNSArgL4fqwGw7LUulkFXwpCFO-/exec';
+
+async function apiCall(action, data = {}) {
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action, ...data }),
+    });
+    return await res.json();
+  } catch (err) {
+    console.error('API錯誤:', err);
+    return { success: false, message: '網路錯誤，請稍後再試' };
+  }
+}
+
 // ══ STATE ══
 const S = {
   role: null,
@@ -2442,6 +2458,29 @@ function openCaseDetail(caseId) {
 
 function getAllCases() { return JSON.parse(localStorage.getItem('ecpr_all_cases')||'[]'); }
 
+async function syncCase(c) {
+  // 同步到Google Sheets
+  const existing = getAllCases();
+  const isNew = !existing.find(x => x.id === c.id);
+  if (isNew) {
+    await apiCall('saveCase', { case: {
+      CaseID: c.id,
+      reportTime: c.reportTime || new Date().toISOString(),
+      unit: c.unit || (S.user && S.user.unit) || '',
+      patientAge: c.age || '',
+      rhythm: c.rhythm || '',
+      witnessed: c.witnessed || '',
+      bystanderCPR: c.bystanderCPR || '',
+      eta: c.eta || '',
+      exclusion: JSON.stringify(c.exclusions || []),
+      note: c.note || '',
+      status: c.status || 'pending'
+    }});
+  } else {
+    await apiCall('updateCase', { caseId: c.id, updates: { status: c.status } });
+  }
+}
+
 const ROLE_META = {
   np:   { name:'NP／急診醫師', icon:'👨‍⚕️', color:'var(--teal)' },
   cvs:  { name:'CVS',          icon:'🫀',   color:'var(--amber)' },
@@ -2475,6 +2514,7 @@ function hide(id) { const e=document.getElementById(id); if(e)e.style.display='n
 function saveCase(caseObj) {
   const c = caseObj || S.case; if (!c) return;
   if (!caseObj || caseObj.id===(S.case&&S.case.id)) { S.case=c; localStorage.setItem('ecpr_case',JSON.stringify(c)); }
+  syncCase(c); // 同步到Google Sheets
   let all=getAllCases(); const idx=all.findIndex(x=>x.id===c.id);
   if(idx>=0)all[idx]=c; else all.push(c);
   localStorage.setItem('ecpr_all_cases',JSON.stringify(all)); updateNavActive();
@@ -2842,23 +2882,40 @@ const ROLE_META_LOGIN = {
   admin:{name:'管理者',icon:'🔧',color:'#7d8590'},
 };
 
-function getUsers() { return JSON.parse(localStorage.getItem('ecpr_users')||'[]'); }
-function saveUsers(users) { localStorage.setItem('ecpr_users',JSON.stringify(users)); }
+// ══ 帳號管理（Google Sheets）══
+async function getUsers() {
+  const cached = JSON.parse(sessionStorage.getItem('ecpr_users_cache') || '[]');
+  if (cached.length) return cached;
+  const res = await apiCall('getAccounts');
+  if (res.success) {
+    sessionStorage.setItem('ecpr_users_cache', JSON.stringify(res.accounts));
+    return res.accounts;
+  }
+  return JSON.parse(localStorage.getItem('ecpr_users') || '[]');
+}
+
+async function saveUsers(users) {
+  localStorage.setItem('ecpr_users', JSON.stringify(users));
+  sessionStorage.removeItem('ecpr_users_cache');
+}
 
 let _selectedUser = null;
 
-function renderLoginUsers() {
-  const users=getUsers(); const listEl=document.getElementById('user-cards-login'); const listWrap=document.getElementById('user-list-login');
+async function renderLoginUsers() {
+  const users = await getUsers();
+  const listEl=document.getElementById('user-cards-login'); const listWrap=document.getElementById('user-list-login');
   if(!listEl)return;
   if(!users.length){if(listWrap)listWrap.style.display='none';_selectedUser=null;return;}
   if(listWrap)listWrap.style.display='block';
-  listEl.innerHTML=users.map(u=>{const meta=ROLE_META_LOGIN[u.role]||{name:u.role,icon:'👤',color:'var(--muted)'};return `<div class="user-card" onclick="selectUser('${u.id}')" style="cursor:pointer"><div class="user-avatar" style="background:${meta.color}22;color:${meta.color}">${meta.icon}</div><div class="user-info"><div class="user-name">${u.name}</div><div class="user-meta">${meta.name}${u.title?'・'+u.title:''}</div></div><div style="color:var(--muted);font-size:18px">›</div></div>`;}).join('');
+  listEl.innerHTML=users.map(u=>{const meta=ROLE_META_LOGIN[u.role]||{name:u.role,icon:'👤',color:'var(--muted)'};return `<div class="user-card" onclick="selectUser('${u.id||u.username}')" style="cursor:pointer"><div class="user-avatar" style="background:${meta.color}22;color:${meta.color}">${meta.icon}</div><div class="user-info"><div class="user-name">${u.name||u.displayname}</div><div class="user-meta">${meta.name}${u.title?'・'+u.title:''}</div></div><div style="color:var(--muted);font-size:18px">›</div></div>`;}).join('');
 }
 
-function selectUser(userId) {
-  const users=getUsers(); _selectedUser=users.find(u=>u.id===userId); if(!_selectedUser)return;
+async function selectUser(userId) {
+  const users = await getUsers();
+  _selectedUser = users.find(u => (u.id||u.username) === userId);
+  if(!_selectedUser)return;
   const meta=ROLE_META_LOGIN[_selectedUser.role]||{};
-  document.getElementById('pin-user-name').textContent=(meta.icon||'')+' '+_selectedUser.name;
+  document.getElementById('pin-user-name').textContent=(meta.icon||'')+' '+(_selectedUser.name||_selectedUser.displayname);
   document.getElementById('pin-role-hint').textContent=(meta.name||_selectedUser.role)+'  —  請輸入您設定的 5 位 PIN';
   _pinInput=''; updatePinDots();
   document.getElementById('pin-section').style.display='block';
@@ -2891,6 +2948,7 @@ function checkPin() {
   if(_pinInput===_selectedUser.pin){
     const meta=ROLE_META_LOGIN[_selectedUser.role]||{};
     sessionStorage.setItem('ecpr_user',JSON.stringify(_selectedUser));
+    S.user = _selectedUser; // 記住登入者含unit資訊
     setRole(_selectedUser.role,_selectedUser.name,meta.icon||'');
   } else {
     document.querySelectorAll('.pin-dot').forEach(d=>d.classList.add('error'));
